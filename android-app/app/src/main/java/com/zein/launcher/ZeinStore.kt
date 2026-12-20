@@ -15,12 +15,20 @@ data class ZeinProfile(
     var javaVer: String
 )
 
-data class ZeinAccount(val id: String, val name: String, val skinColor: String)
+data class ZeinAccount(
+    val id: String,
+    val name: String,
+    val provider: String,
+    val uuid: String,
+    val accessToken: String,
+    val skinColor: String
+)
+
 data class ZeinModModule(val key: String, val title: String, val desc: String, var enabled: Boolean)
 data class McVersionItem(val id: String, val type: String, val url: String)
 
 class ZeinStore(ctx: Context) {
-    private val prefs: SharedPreferences = ctx.getSharedPreferences("zein_v4", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = ctx.getSharedPreferences("zein_v5", Context.MODE_PRIVATE)
 
     var activeProfileId: String
         get() = prefs.getString("active_prof", "zein_12111") ?: "zein_12111"
@@ -45,6 +53,10 @@ class ZeinStore(ctx: Context) {
     var accentTheme: String
         get() = prefs.getString("accent", "Cyan") ?: "Cyan"
         set(v) = prefs.edit().putString("accent", v).apply()
+
+    var msClientId: String
+        get() = prefs.getString("ms_client_id", "") ?: ""
+        set(v) = prefs.edit().putString("ms_client_id", v).apply()
 
     fun accentColors(): Pair<String, String> = when (accentTheme) {
         "Coral" -> "#F43F5E" to "#E11D48"
@@ -92,7 +104,7 @@ class ZeinStore(ctx: Context) {
     fun getAccounts(): MutableList<ZeinAccount> {
         val raw = prefs.getString("accounts", null)
         if (raw == null) {
-            val def = mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "Classic"))
+            val def = mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "offline", "00000000-0000-0000-0000-000000000000", "0", "Classic"))
             saveAccounts(def)
             return def
         }
@@ -100,14 +112,28 @@ class ZeinStore(ctx: Context) {
         val list = mutableListOf<ZeinAccount>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            list.add(ZeinAccount(o.getString("id"), o.getString("name"), o.getString("skin")))
+            list.add(
+                ZeinAccount(
+                    o.getString("id"),
+                    o.getString("name"),
+                    o.optString("provider", "offline"),
+                    o.optString("uuid", "00000000-0000-0000-0000-000000000000"),
+                    o.optString("token", "0"),
+                    o.optString("skin", "Classic")
+                )
+            )
         }
-        return if (list.isEmpty()) mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "Classic")) else list
+        return if (list.isEmpty()) mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "offline", "0", "0", "Classic")) else list
     }
 
     fun saveAccounts(list: List<ZeinAccount>) {
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().apply { put("id", it.id); put("name", it.name); put("skin", it.skinColor) }) }
+        list.forEach {
+            arr.put(JSONObject().apply {
+                put("id", it.id); put("name", it.name); put("provider", it.provider)
+                put("uuid", it.uuid); put("token", it.accessToken); put("skin", it.skinColor)
+            })
+        }
         prefs.edit().putString("accounts", arr.toString()).apply()
     }
 
