@@ -1,5 +1,6 @@
 package com.zein.client;
 
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
@@ -12,6 +13,7 @@ import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.util.SkinTextures;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
 public class ZeinTitleScreen extends Screen {
 
@@ -22,7 +24,7 @@ public class ZeinTitleScreen extends Screen {
     @Override
     protected void init() {
         int leftX = 36;
-        int startY = this.height / 2 - 74;
+        int startY = this.height / 2 - 72;
         int btnW = 195;
 
         addDrawableChild(ButtonWidget.builder(Text.literal("Singleplayer"), b ->
@@ -50,11 +52,14 @@ public class ZeinTitleScreen extends Screen {
                 client.scheduleStop()
         ).dimensions(leftX + 100, startY + 108, 95, 22).build());
 
-        int rightCardX = this.width - 155;
-        int rightBtnY = this.height / 2 + 46;
+        int rightX = this.width - 155;
+        addDrawableChild(ButtonWidget.builder(Text.literal("§bCustomize Look"), b ->
+                client.setScreen(new ZeinWardrobeScreen(this))
+        ).dimensions(rightX, this.height / 2 + 44, 120, 22).build());
+
         addDrawableChild(ButtonWidget.builder(Text.literal("HUD Editor"), b ->
                 client.setScreen(new ZeinHudEditorScreen(this))
-        ).dimensions(rightCardX, rightBtnY, 118, 22).build());
+        ).dimensions(rightX, this.height / 2 + 70, 120, 22).build());
     }
 
     @Override
@@ -67,25 +72,30 @@ public class ZeinTitleScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
+        ctx.drawTextWithShadow(textRenderer, Text.literal("§b§lZEIN §f§lCLIENT"), 36, 26, 0xFFFFFF);
+        ctx.drawTextWithShadow(textRenderer, Text.literal("§7Original Custom Edition"), 36, 40, 0x94A3B8);
 
-        // Brand Header
-        ctx.drawTextWithShadow(textRenderer, Text.literal("§b§lZEIN §f§lCLIENT"), 36, 28, 0xFFFFFF);
-        ctx.drawTextWithShadow(textRenderer, Text.literal("§7Original Custom Edition"), 36, 42, 0x94A3B8);
-
-        // Right Profile Card + Skin Head
         int cardX = this.width - 160;
-        int cardY = this.height / 2 - 70;
-        ctx.fill(cardX, cardY, cardX + 128, cardY + 144, 0xAA0D131F);
-        ctx.drawBorder(cardX, cardY, 128, 144, 0xFF155E75);
+        int cardY = this.height / 2 - 78;
+        ctx.fill(cardX, cardY, cardX + 130, cardY + 116, 0xAA0D131F);
+        ctx.drawBorder(cardX, cardY, 130, 116, 0xFF155E75);
 
         SkinTextures skin = client.getSkinProvider().getSkinTextures(client.getGameProfile());
-        PlayerSkinDrawer.draw(ctx, skin, cardX + 40, cardY + 18, 48);
+        Identifier tex = skin.texture();
+        int sx = cardX + 65;
+        int sy = cardY + 26;
+        // Full-body crisp pixel skin render
+        PlayerSkinDrawer.draw(ctx, skin, sx - 12, sy, 24);
+        ctx.drawTexture(tex, sx - 12, sy + 24, 24, 30, 20f, 20f, 8, 12, 64, 64);
+        ctx.drawTexture(tex, sx - 21, sy + 24, 9, 30, 44f, 20f, 4, 12, 64, 64);
+        ctx.drawTexture(tex, sx + 12, sy + 24, 9, 30, 36f, 52f, 4, 12, 64, 64);
+        ctx.drawTexture(tex, sx - 12, sy + 54, 12, 28, 4f, 20f, 4, 12, 64, 64);
+        ctx.drawTexture(tex, sx, sy + 54, 12, 28, 20f, 52f, 4, 12, 64, 64);
 
-        String user = client.getSession().getUsername();
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("§f§l" + user), cardX + 64, cardY + 76, 0xFFFFFF);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("§a● Online"), cardX + 64, cardY + 90, 0x10B981);
+        String tag = ZeinConfig.badgeTag.isEmpty() ? "" : "§b" + ZeinConfig.badgeTag + " §f";
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal(tag + client.getSession().getUsername()), sx, cardY + 8, 0xFFFFFF);
 
-        // Footer
-        ctx.drawTextWithShadow(textRenderer, Text.literal("Minecraft 1.21.1 | ZeinClient/Fabric (" + net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods().size() + " Mods)"), 12, this.height - 15, 0x94A3B8);
+        int mods = FabricLoader.getInstance().getAllMods().size();
+        ctx.drawTextWithShadow(textRenderer, Text.literal("Minecraft 1.21.1 | ZeinClient/Fabric (" + mods + " Mods)"), 12, this.height - 15, 0x94A3B8);
     }
 }

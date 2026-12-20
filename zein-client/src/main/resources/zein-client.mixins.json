@@ -2,6 +2,10 @@
   "required": true,
   "package": "com.zein.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["MinecraftClientMixin"],
+  "client": [
+    "MinecraftClientMixin",
+    "AbstractClientPlayerEntityMixin",
+    "MouseMixin"
+  ],
   "injectors": { "defaultRequire": 1 }
 }

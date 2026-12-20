@@ -18,18 +18,9 @@ public class ZeinHudEditorScreen extends Screen {
     @Override
     protected void init() {
         int cx = this.width / 2;
-        addDrawableChild(ButtonWidget.builder(Text.literal("Snap: ON"), b -> {
-            snap = !snap;
-            b.setMessage(Text.literal("Snap: " + (snap ? "ON" : "OFF")));
-        }).dimensions(cx - 105, 8, 66, 20).build());
-
-        addDrawableChild(ButtonWidget.builder(Text.literal("Reset"), b -> ZeinConfig.resetLayout())
-                .dimensions(cx - 33, 8, 66, 20).build());
-
-        addDrawableChild(ButtonWidget.builder(Text.literal("§aDone"), b -> {
-            ZeinConfig.save();
-            client.setScreen(parent);
-        }).dimensions(cx + 39, 8, 66, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Snap: ON"), b -> { snap = !snap; b.setMessage(Text.literal("Snap: " + (snap ? "ON" : "OFF"))); }).dimensions(cx - 105, 8, 66, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("Reset"), b -> ZeinConfig.resetLayout()).dimensions(cx - 33, 8, 66, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("§aDone"), b -> { ZeinConfig.save(); client.setScreen(parent); }).dimensions(cx + 39, 8, 66, 20).build());
     }
 
     @Override
@@ -40,9 +31,8 @@ public class ZeinHudEditorScreen extends Screen {
     private void drawBox(DrawContext ctx, String id, String label, float xp, float yp, int w, int h) {
         int x = (int) (xp * this.width);
         int y = (int) (yp * this.height);
-        int border = id.equals(dragging) ? 0xFF10B981 : 0xFF06B6D4;
         ctx.fill(x, y, x + w, y + h, 0xAA0D131F);
-        ctx.drawBorder(x, y, w, h, border);
+        ctx.drawBorder(x, y, w, h, id.equals(dragging) ? 0xFF10B981 : 0xFF06B6D4);
         ctx.drawTextWithShadow(textRenderer, Text.literal(label), x + 5, y + 4, 0xFFFFFF);
     }
 
@@ -50,16 +40,17 @@ public class ZeinHudEditorScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
         drawBox(ctx, "fps", "FPS 120", ZeinConfig.fpsX, ZeinConfig.fpsY, 64, 16);
+        drawBox(ctx, "cps", "CPS 12 | 8", ZeinConfig.cpsX, ZeinConfig.cpsY, 72, 16);
         drawBox(ctx, "xyz", "XYZ 0 64 0", ZeinConfig.xyzX, ZeinConfig.xyzY, 84, 16);
         drawBox(ctx, "ping", "24ms", ZeinConfig.pingX, ZeinConfig.pingY, 54, 16);
         drawBox(ctx, "sprint", "SPRINT ON", ZeinConfig.sprintX, ZeinConfig.sprintY, 72, 16);
+        drawBox(ctx, "armor", "ARMOR", ZeinConfig.armorX, ZeinConfig.armorY, 74, 20);
         drawBox(ctx, "keys", "WASD", ZeinConfig.keysX, ZeinConfig.keysY, 54, 34);
-        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("§7Drag any HUD widget to move • Press Done to save"), this.width / 2, this.height - 16, 0xCBD5E1);
+        ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("§7Drag any HUD widget • Done to save"), this.width / 2, this.height - 16, 0xCBD5E1);
     }
 
     private boolean hit(double mx, double my, float xp, float yp, int w, int h) {
-        int x = (int) (xp * this.width);
-        int y = (int) (yp * this.height);
+        int x = (int) (xp * this.width); int y = (int) (yp * this.height);
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
@@ -67,9 +58,11 @@ public class ZeinHudEditorScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int button) {
         if (super.mouseClicked(mx, my, button)) return true;
         if (hit(mx, my, ZeinConfig.fpsX, ZeinConfig.fpsY, 64, 16)) dragging = "fps";
+        else if (hit(mx, my, ZeinConfig.cpsX, ZeinConfig.cpsY, 72, 16)) dragging = "cps";
         else if (hit(mx, my, ZeinConfig.xyzX, ZeinConfig.xyzY, 84, 16)) dragging = "xyz";
         else if (hit(mx, my, ZeinConfig.pingX, ZeinConfig.pingY, 54, 16)) dragging = "ping";
         else if (hit(mx, my, ZeinConfig.sprintX, ZeinConfig.sprintY, 72, 16)) dragging = "sprint";
+        else if (hit(mx, my, ZeinConfig.armorX, ZeinConfig.armorY, 74, 20)) dragging = "armor";
         else if (hit(mx, my, ZeinConfig.keysX, ZeinConfig.keysY, 54, 34)) dragging = "keys";
         return dragging != null;
     }
@@ -79,23 +72,19 @@ public class ZeinHudEditorScreen extends Screen {
         if (dragging == null) return super.mouseDragged(mx, my, button, dx, dy);
         float nx = (float) Math.max(0.01, Math.min(0.90, mx / this.width));
         float ny = (float) Math.max(0.06, Math.min(0.92, my / this.height));
-        if (snap) {
-            nx = Math.round(nx * 50f) / 50f;
-            ny = Math.round(ny * 50f) / 50f;
-        }
+        if (snap) { nx = Math.round(nx * 50f) / 50f; ny = Math.round(ny * 50f) / 50f; }
         switch (dragging) {
             case "fps" -> { ZeinConfig.fpsX = nx; ZeinConfig.fpsY = ny; }
+            case "cps" -> { ZeinConfig.cpsX = nx; ZeinConfig.cpsY = ny; }
             case "xyz" -> { ZeinConfig.xyzX = nx; ZeinConfig.xyzY = ny; }
             case "ping" -> { ZeinConfig.pingX = nx; ZeinConfig.pingY = ny; }
             case "sprint" -> { ZeinConfig.sprintX = nx; ZeinConfig.sprintY = ny; }
+            case "armor" -> { ZeinConfig.armorX = nx; ZeinConfig.armorY = ny; }
             case "keys" -> { ZeinConfig.keysX = nx; ZeinConfig.keysY = ny; }
         }
         return true;
     }
 
     @Override
-    public boolean mouseReleased(double mx, double my, int button) {
-        dragging = null;
-        return super.mouseReleased(mx, my, button);
-    }
+    public boolean mouseReleased(double mx, double my, int button) { dragging = null; return super.mouseReleased(mx, my, button); }
 }
