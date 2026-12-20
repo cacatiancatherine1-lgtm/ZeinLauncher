@@ -429,3 +429,171 @@ class MainActivity : Activity() {
             b.background = if (k == key) accentPillBg(10) else pillBg("#131C2B", 10, "#334155")
         }
     }
+
+    private fun buildModsBody(): View {
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val topTabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
+        listOf("browse" to "Modrinth Browse", "installed" to "Installed").forEach { (m, l) ->
+            topTabs.addView(Button(this).apply {
+                text = l; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#132033", 10, "#334155")
+                layoutParams = LinearLayout.LayoutParams(dp(135), dp(32)).apply { rightMargin = dp(6) }
+                setOnClickListener { modsSubMode = m; refreshModsTab() }
+            })
+        }
+        listOf("mod" to "Mods", "resourcepack" to "Packs", "shader" to "Shaders").forEach { (t, l) ->
+            topTabs.addView(Button(this).apply {
+                text = l; textSize = 11f; isAllCaps = false; setTextColor(Color.parseColor("#38BDF8")); background = pillBg("#091521", 10, "#155E75")
+                layoutParams = LinearLayout.LayoutParams(dp(76), dp(32)).apply { rightMargin = dp(5) }
+                setOnClickListener { modProjectType = t; refreshModsTab() }
+            })
+        }
+        wrap.addView(topTabs)
+        val searchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
+        modSearchBox = EditText(this).apply {
+            hint = "Search Modrinth (e.g. sodium, iris, bsl)..."; textSize = 12f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            background = pillBg("#070B12", 10, "#334155"); setPadding(dp(12), dp(6), dp(12), dp(6)); isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { rightMargin = dp(8) }
+        }
+        searchRow.addView(modSearchBox)
+        searchRow.addView(Button(this).apply {
+            text = "Search"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = accentPillBg(10); layoutParams = LinearLayout.LayoutParams(dp(90), dp(36))
+            setOnClickListener { modsSubMode = "browse"; refreshModsTab() }
+        })
+        wrap.addView(searchRow)
+        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        modsListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(modsListWrap); wrap.addView(scroll)
+        return wrap
+    }
+
+    private fun buildProfilesBody(): View {
+        val scroll = ScrollView(this)
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
+        top.addView(Button(this).apply {
+            text = "+ New Profile"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = accentPillBg(10); layoutParams = LinearLayout.LayoutParams(dp(125), dp(34)).apply { rightMargin = dp(8) }
+            setOnClickListener { showAddProfileDialog() }
+        })
+        val search = EditText(this).apply {
+            hint = "Filter Mojang versions..."; textSize = 12f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            background = pillBg("#070B12", 10, "#334155"); setPadding(dp(10), dp(6), dp(10), dp(6)); isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
+            addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(s: Editable?) { versionSearch = s?.toString()?.trim() ?: ""; renderVersionsList() }
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            })
+        }
+        top.addView(search); wrap.addView(top)
+        profilesListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(profilesListWrap)
+        wrap.addView(TextView(this).apply { text = "Quick Switch Mojang Version"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(10), 0, dp(6)) })
+        versionsListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(versionsListWrap); scroll.addView(wrap)
+        return scroll
+    }
+
+    private fun buildSettingsBody(): View {
+        val scroll = ScrollView(this)
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val ramLabel = TextView(this).apply {
+            text = "Allocated RAM: ${String.format("%.1f", store.ramMb / 1024f)} GB (${store.ramMb} MB)"
+            textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+        }
+        val seek = SeekBar(this).apply {
+            max = 7; progress = ((store.ramMb / 1024) - 1).coerceIn(0, 7); setPadding(0, dp(8), 0, dp(12))
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    store.ramMb = (p + 1) * 1024; ramLabel.text = "Allocated RAM: ${String.format("%.1f", store.ramMb / 1024f)} GB (${store.ramMb} MB)"; refreshHomeUI()
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+        wrap.addView(ramLabel); wrap.addView(seek)
+        wrap.addView(TextView(this).apply { text = "Java Renderer"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(4), 0, dp(6)) })
+        val renRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("MobileGlues", "GL4ES", "ANGLE", "Zink").forEachIndexed { i, r ->
+            renRow.addView(Button(this).apply {
+                text = r; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#132033", 10, "#334155")
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { if (i < 3) rightMargin = dp(6) }
+                setOnClickListener { store.rendererName = r; refreshHomeUI(); Toast.makeText(this@MainActivity, "Renderer: $r", Toast.LENGTH_SHORT).show() }
+            })
+        }
+        wrap.addView(renRow)
+        wrap.addView(TextView(this).apply { text = "Accent Color"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(12), 0, dp(6)) })
+        val colRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Cyan", "Coral", "Emerald", "Gold").forEachIndexed { i, t ->
+            colRow.addView(Button(this).apply {
+                text = t; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#132033", 10, "#334155")
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { if (i < 3) rightMargin = dp(6) }
+                setOnClickListener { store.accentTheme = t; refreshHomeUI(); Toast.makeText(this@MainActivity, "Theme: $t", Toast.LENGTH_SHORT).show() }
+            })
+        }
+        wrap.addView(colRow); scroll.addView(wrap)
+        return scroll
+    }
+
+    private fun buildHudBody(): View {
+        val scroll = ScrollView(this)
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(TextView(this).apply { text = "Saved into zein-hud-config.json for ZeinClient.jar"; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, 0, 0, dp(10)) })
+        hudStudioWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(hudStudioWrap); scroll.addView(wrap)
+        return wrap
+    }
+
+    private fun buildImportBody(): View {
+        val scroll = ScrollView(this)
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(10)) }
+        listOf("mod" to "Import Mod (.jar)", "resourcepack" to "Import Pack (.zip)", "shader" to "Import Shader (.zip)").forEachIndexed { i, (t, lbl) ->
+            row.addView(Button(this).apply {
+                text = lbl; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#132033", 10, "#06B6D4")
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { if (i < 2) rightMargin = dp(8) }
+                setOnClickListener {
+                    importTargetType = t
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, REQ_IMPORT_FILE)
+                }
+            })
+        }
+        wrap.addView(row)
+        consoleText = TextView(this).apply {
+            text = "[ZEIN] Auth (Offline / Ely.by / Microsoft) + Modrinth ready.\n"; textSize = 11f; typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor("#CBD5E1")); background = pillBg("#070B12", 10, "#1E293B"); setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        wrap.addView(consoleText); scroll.addView(wrap)
+        return scroll
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        if (requestCode == REQ_PICK_SKIN) {
+            val accId = pickingSkinForAccId ?: store.activeAccount().id
+            runCatching {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val bmp = BitmapFactory.decodeStream(input) ?: return
+                    val norm = ZeinSkinHelper.normalizeSkin(bmp)
+                    val outDir = File(filesDir, "skins").apply { mkdirs() }
+                    FileOutputStream(File(outDir, "$accId.png")).use { norm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                    refreshHomeUI(); renderAccounts()
+                    Toast.makeText(this, "Skin updated!", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } else if (requestCode == REQ_IMPORT_FILE) {
+            val prof = store.activeProfile()
+            var fileName = "imported_${System.currentTimeMillis()}.jar"
+            contentResolver.query(uri, null, null, null, null)?.use { c ->
+                val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (c.moveToFirst() && idx >= 0) fileName = c.getString(idx)
+            }
+            val dest = File(ZeinBackend.folderForType(this, prof.id, importTargetType), fileName)
+            contentResolver.openInputStream(uri)?.use { inp -> dest.outputStream().use { out -> inp.copyTo(out) } }
+            appendLog("[IMPORT] Saved $fileName")
+            Toast.makeText(this, "Imported $fileName!", Toast.LENGTH_SHORT).show()
+        }
+    }
