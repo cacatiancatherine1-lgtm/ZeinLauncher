@@ -1,8 +1,9 @@
-name: Build Zein Launcher (Client + Windows + Android)
+name: Build & Release Zein Launcher
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 jobs:
@@ -87,3 +88,29 @@ jobs:
         with:
           name: ZeinLauncher-Android-APK
           path: android-app/app/build/outputs/apk/debug/*.apk
+
+  release:
+    needs: [ build-client, build-windows, build-android ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+      - name: Prepare release files
+        run: |
+          mkdir -p dist-release
+          cp release-assets/ZeinClient-Fabric-JAR/*.jar dist-release/ZeinClient-1.0.0.jar
+          cp release-assets/ZeinLauncher-Windows-EXE/*.exe dist-release/ZeinLauncher-Windows.exe
+          cp release-assets/ZeinLauncher-Android-APK/*.apk dist-release/ZeinLauncher-Android.apk
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: |
+            dist-release/ZeinClient-1.0.0.jar
+            dist-release/ZeinLauncher-Windows.exe
+            dist-release/ZeinLauncher-Android.apk
