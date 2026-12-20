@@ -12,7 +12,8 @@ data class ZeinProfile(
     var mcVersion: String,
     var loader: String,
     var preset: String,
-    var javaVer: String
+    var javaVer: String,
+    var icon: String = "⚡"
 )
 
 data class ZeinAccount(
@@ -31,7 +32,7 @@ class ZeinStore(ctx: Context) {
     private val prefs: SharedPreferences = ctx.getSharedPreferences("zein_v5", Context.MODE_PRIVATE)
 
     var activeProfileId: String
-        get() = prefs.getString("active_prof", "zein_12111") ?: "zein_12111"
+        get() = prefs.getString("active_prof", "zein_1211") ?: "zein_1211"
         set(v) = prefs.edit().putString("active_prof", v).apply()
 
     var activeAccountId: String
@@ -69,9 +70,10 @@ class ZeinStore(ctx: Context) {
         val raw = prefs.getString("profiles", null)
         if (raw == null) {
             val def = mutableListOf(
-                ZeinProfile("zein_12111", "Zein Optimized", "1.21.11", "Fabric", "Balanced", "Java 21"),
-                ZeinProfile("zein_263", "Zein Latest", "26.3", "Fabric", "Low-End", "Java 25"),
-                ZeinProfile("zein_1211", "Zein PvP", "1.21.1", "Fabric", "Competitive", "Java 21")
+                ZeinProfile("zein_1211", "Zein PvP", "1.21.1", "Fabric", "Competitive", "Java 21", "⚔"),
+                ZeinProfile("zein_12111", "Zein Optimized", "1.21.11", "Fabric", "Balanced", "Java 21", "⚡"),
+                ZeinProfile("zein_263", "Zein 26.3", "26.3", "Fabric", "Low-End", "Java 25", "❄"),
+                ZeinProfile("zein_van", "Clean Vanilla", "1.21.1", "Vanilla", "Balanced", "Java 21", "🛡")
             )
             saveProfiles(def)
             return def
@@ -80,7 +82,13 @@ class ZeinStore(ctx: Context) {
         val list = mutableListOf<ZeinProfile>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            list.add(ZeinProfile(o.getString("id"), o.getString("name"), o.getString("mc"), o.getString("loader"), o.getString("preset"), o.getString("java")))
+            list.add(
+                ZeinProfile(
+                    o.getString("id"), o.getString("name"), o.getString("mc"),
+                    o.getString("loader"), o.getString("preset"), o.getString("java"),
+                    o.optString("icon", "⚡")
+                )
+            )
         }
         return list
     }
@@ -91,6 +99,7 @@ class ZeinStore(ctx: Context) {
             arr.put(JSONObject().apply {
                 put("id", it.id); put("name", it.name); put("mc", it.mcVersion)
                 put("loader", it.loader); put("preset", it.preset); put("java", it.javaVer)
+                put("icon", it.icon)
             })
         }
         prefs.edit().putString("profiles", arr.toString()).apply()
@@ -112,16 +121,7 @@ class ZeinStore(ctx: Context) {
         val list = mutableListOf<ZeinAccount>()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            list.add(
-                ZeinAccount(
-                    o.getString("id"),
-                    o.getString("name"),
-                    o.optString("provider", "offline"),
-                    o.optString("uuid", "00000000-0000-0000-0000-000000000000"),
-                    o.optString("token", "0"),
-                    o.optString("skin", "Classic")
-                )
-            )
+            list.add(ZeinAccount(o.getString("id"), o.getString("name"), o.optString("provider", "offline"), o.optString("uuid", "0"), o.optString("token", "0"), o.optString("skin", "Classic")))
         }
         return if (list.isEmpty()) mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "offline", "0", "0", "Classic")) else list
     }

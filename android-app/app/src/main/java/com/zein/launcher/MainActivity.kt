@@ -493,31 +493,21 @@ class MainActivity : Activity() {
     }
 
     private fun buildProfilesBody(): View {
-        val scroll = ScrollView(this)
-        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
-        top.addView(Button(this).apply {
-            text = "+ New Profile"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            background = accentPillBg(10); layoutParams = LinearLayout.LayoutParams(dp(125), dp(34)).apply { rightMargin = dp(8) }
-            setOnClickListener { showAddProfileDialog() }
-        })
-        val search = EditText(this).apply {
-            hint = "Filter Mojang versions..."; textSize = 12f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
-            background = pillBg("#070B12", 10, "#334155"); setPadding(dp(10), dp(6), dp(10), dp(6)); isSingleLine = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
-            addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable?) { versionSearch = s?.toString()?.trim() ?: ""; renderVersionsList() }
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            })
-        }
-        top.addView(search); wrap.addView(top)
-        profilesListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        wrap.addView(profilesListWrap)
-        wrap.addView(TextView(this).apply { text = "Quick Switch Mojang Version"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(10), 0, dp(6)) })
-        versionsListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        wrap.addView(versionsListWrap); scroll.addView(wrap)
-        return scroll
+        profilesListWrap = LinearLayout(this)
+        versionsListWrap = LinearLayout(this)
+        return ZeinProfilesUi.build(
+            this, store,
+            onRefreshHome = { refreshHomeUI() },
+            onLaunch = { closePanel(); startLaunchModal() },
+            onClose = { closePanel() },
+            onShowVersions = { onPicked ->
+                val rels = allVersions.filter { it.type == "release" }.take(25).map { it.id }.toTypedArray()
+                if (rels.isNotEmpty()) {
+                    AlertDialog.Builder(this).setTitle("Select Minecraft Version")
+                        .setItems(rels) { _, idx -> onPicked(rels[idx]) }.show()
+                }
+            }
+        )
     }
 
     private fun buildSettingsBody(): View {
@@ -693,27 +683,7 @@ class MainActivity : Activity() {
     }
 
     private fun renderProfilesList() {
-        profilesListWrap.removeAllViews()
-        val activeId = store.activeProfile().id
-        store.getProfiles().forEach { p ->
-            val sel = p.id == activeId
-            val modCnt = ZeinBackend.listInstalled(this, p.id, "mod").size
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = pillBg("#131C2B", 12, if (sel) "#38BDF8" else "#1E293B"); setPadding(dp(12), dp(10), dp(12), dp(10))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
-            }
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-            col.addView(TextView(this).apply { text = p.name; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
-            col.addView(TextView(this).apply { text = "${p.mcVersion} • ${p.loader} • ${p.preset} • $modCnt mods"; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
-            row.addView(col)
-            row.addView(Button(this).apply {
-                text = if (sel) "Active" else "Use"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
-                background = if (sel) accentPillBg(8) else pillBg("#1E293B", 8, "#475569")
-                layoutParams = LinearLayout.LayoutParams(dp(78), dp(32)); setOnClickListener { store.activeProfileId = p.id; refreshHomeUI(); closePanel() }
-            })
-            profilesListWrap.addView(row)
-        }
+        ZeinProfilesUi.render(this, store, { refreshHomeUI() }, { closePanel(); startLaunchModal() }, { closePanel() })
     }
 
     private fun renderVersionsList() {
