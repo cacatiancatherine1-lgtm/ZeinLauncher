@@ -31,15 +31,23 @@ object ZeinBackend {
         return File(instanceDir(ctx, profileId), sub).apply { mkdirs() }
     }
 
+    fun ensureZeinClientBundled(ctx: Context, profileId: String) {
+        val modsDir = folderForType(ctx, profileId, "mod")
+        val target = File(modsDir, "ZeinClient.jar")
+        runCatching {
+            ctx.assets.open("ZeinClient.jar").use { inp ->
+                target.outputStream().use { out -> inp.copyTo(out) }
+            }
+        }
+    }
+
     fun httpGet(urlStr: String): String {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             setRequestProperty("User-Agent", "ZeinLauncher/1.0")
             connectTimeout = 12000
             readTimeout = 12000
         }
-        if (conn.responseCode !in 200..299) {
-            throw RuntimeException("HTTP ${conn.responseCode}")
-        }
+        if (conn.responseCode !in 200..299) throw RuntimeException("HTTP ${conn.responseCode}")
         return conn.inputStream.bufferedReader().use { it.readText() }
     }
 
@@ -63,20 +71,11 @@ object ZeinBackend {
             URLEncoder.encode(query, "UTF-8")
         }&facets=${URLEncoder.encode(facets.toString(), "UTF-8")}"
 
-        val root = JSONObject(httpGet(url))
-        val hits = root.getJSONArray("hits")
+        val hits = JSONObject(httpGet(url)).getJSONArray("hits")
         val out = mutableListOf<ModrinthHit>()
         for (i in 0 until hits.length()) {
             val o = hits.getJSONObject(i)
-            out.add(
-                ModrinthHit(
-                    o.getString("project_id"),
-                    o.getString("title"),
-                    o.optString("description", ""),
-                    o.optString("author", "Unknown"),
-                    o.optInt("downloads", 0)
-                )
-            )
+            out.add(ModrinthHit(o.getString("project_id"), o.getString("title"), o.optString("description", ""), o.optString("author", "Unknown"), o.optInt("downloads", 0)))
         }
         return out
     }
@@ -88,21 +87,17 @@ object ZeinBackend {
             "https://api.modrinth.com/v2/project/$projectId/version?game_versions=%5B%22$mcVersion%22%5D"
         }
         var arr = JSONArray(httpGet(verUrl))
-        if (arr.length() == 0) {
-            arr = JSONArray(httpGet("https://api.modrinth.com/v2/project/$projectId/version"))
-        }
+        if (arr.length() == 0) arr = JSONArray(httpGet("https://api.modrinth.com/v2/project/$projectId/version"))
         if (arr.length() == 0) throw RuntimeException("No downloadable files found")
 
-        val files = arr.getJSONObject(0).getJSONArray("files")
-        val fileObj = files.getJSONObject(0)
-        val dlUrl = fileObj.getString("url")
+        val fileObj = arr.getJSONObject(0).getJSONArray("files").getJSONObject(0)
         val fileName = fileObj.getString("filename")
-        val target = File(folderForType(ctx, profileId, projectType), fileName)
-        downloadBinary(dlUrl, target)
+        downloadBinary(fileObj.getString("url"), File(folderForType(ctx, profileId, projectType), fileName))
         return fileName
     }
 
     fun listInstalled(ctx: Context, profileId: String, type: String): List<File> {
+        if (type == "mod") ensureZeinClientBundled(ctx, profileId)
         val dir = folderForType(ctx, profileId, type)
         return dir.listFiles()?.filter { it.isFile }?.sortedBy { it.name.lowercase() } ?: emptyList()
     }
@@ -115,30 +110,37 @@ object ZeinBackend {
         onLog: (String) -> Unit
     ) {
         val dir = instanceDir(ctx, profile.id)
-        onProgress(15, "Checking Mojang manifest for ${profile.mcVersion}...")
+        onProgress(15, "Installing built-in ZeinClient.jar...")
+        ensureZeinClientBundled(ctx, profile.id)
+        onLog("[ZEIN] Auto-installed built-in ZeinClient.jar")
+
+        onProgress(35, "Checking Mojang manifest for ${profile.mcVersion}...")
         val match = versions.find { it.id == profile.mcVersion }
         if (match != null) {
-            val mcJson = httpGet(match.url)
-            File(dir, "${profile.mcVersion}.json").writeText(mcJson)
+            File(dir, "${profile.mcVersion}.json").writeText(httpGet(match.url))
             onLog("[MOJANG] Saved ${profile.mcVersion}.json")
         }
 
         if (profile.loader.equals("Fabric", true)) {
-            onProgress(55, "Fetching Fabric Loader for ${profile.mcVersion}...")
-            try {
+            onProgress(60, "Installing Fabric Loader & Fabric API...")
+            runCatching {
                 val loaders = JSONArray(httpGet("https://meta.fabricmc.net/v2/versions/loader/${profile.mcVersion}"))
                 if (loaders.length() > 0) {
                     val loaderVer = loaders.getJSONObject(0).getJSONObject("loader").getString("version")
                     val fabProfile = httpGet("https://meta.fabricmc.net/v2/versions/loader/${profile.mcVersion}/$loaderVer/profile/json")
                     File(dir, "fabric-$loaderVer.json").writeText(fabProfile)
-                    onLog("[FABRIC] Verified Fabric Loader $loaderVer")
-                } else {
-                    onLog("[FABRIC] No Fabric loader yet for ${profile.mcVersion}")
+                    onLog("[FABRIC] Ready Fabric Loader $loaderVer")
                 }
-            } catch (e: Exception) {
-                onLog("[FABRIC] Skip/Offline: ${e.message}")
+            }
+            val modsDir = folderForType(ctx, profile.id, "mod")
+            val hasFabApi = modsDir.listFiles()?.any { it.name.lowercase().startsWith("fabric-api") } == true
+            if (!hasFabApi) {
+                runCatching {
+                    val fn = installModrinth(ctx, profile.id, "P7dR8mSH", "mod", profile.mcVersion)
+                    onLog("[FABRIC] Auto-installed $fn")
+                }
             }
         }
-        onProgress(100, "Instance '${profile.name}' ready (${listInstalled(ctx, profile.id, "mod").size} mods)")
+        onProgress(100, "Ready: ZeinClient.jar + ${listInstalled(ctx, profile.id, "mod").size} mods")
     }
 }

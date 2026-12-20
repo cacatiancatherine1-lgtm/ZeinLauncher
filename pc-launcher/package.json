@@ -15,6 +15,9 @@
   "build": {
     "appId": "com.zein.launcher",
     "productName": "ZeinLauncher",
+    "extraResources": [
+      { "from": "assets", "to": "assets" }
+    ],
     "win": {
       "target": ["portable"]
     }

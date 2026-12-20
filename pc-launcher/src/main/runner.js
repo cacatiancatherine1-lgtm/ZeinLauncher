@@ -20,11 +20,26 @@ function isRuleAllowed(rules) {
 async function launchMinecraft({ versionData, gameDir, ramMB, javaPath, playerName, onLog }) {
   const sep = process.platform === 'win32' ? ';' : ':';
   const versionId = versionData.id;
+  const fabric = versionData._fabricProfile;
 
-  const cp = versionData.libraries
-    .filter((l) => isRuleAllowed(l.rules) && l.downloads?.artifact)
-    .map((l) => path.join(gameDir, 'libraries', l.downloads.artifact.path));
+  const cpMap = new Map();
+  if (fabric && fabric._resolvedLibs) {
+    for (const fl of fabric._resolvedLibs) {
+      const ga = fl.name.split(':').slice(0, 2).join(':');
+      cpMap.set(ga, fl.dest);
+    }
+  }
+  for (const lib of versionData.libraries) {
+    if (!isRuleAllowed(lib.rules) || !lib.downloads?.artifact) continue;
+    const ga = lib.name ? lib.name.split(':').slice(0, 2).join(':') : lib.downloads.artifact.path;
+    if (!cpMap.has(ga)) {
+      cpMap.set(ga, path.join(gameDir, 'libraries', lib.downloads.artifact.path));
+    }
+  }
+
+  const cp = Array.from(cpMap.values());
   cp.push(path.join(gameDir, 'versions', versionId, `${versionId}.jar`));
+  const mainClass = fabric?.mainClass || versionData.mainClass;
 
   const args = [
     '-Xms512M',
@@ -32,9 +47,9 @@ async function launchMinecraft({ versionData, gameDir, ramMB, javaPath, playerNa
     `-Djava.library.path=${path.join(gameDir, 'versions', versionId, 'natives')}`,
     '-cp',
     cp.join(sep),
-    versionData.mainClass,
+    mainClass,
     '--username', playerName,
-    '--version', `ZeinLauncher-${versionId}`,
+    '--version', `ZeinClient-${versionId}`,
     '--gameDir', gameDir,
     '--assetsDir', path.join(gameDir, 'assets'),
     '--assetIndex', versionData.assetIndex.id,
