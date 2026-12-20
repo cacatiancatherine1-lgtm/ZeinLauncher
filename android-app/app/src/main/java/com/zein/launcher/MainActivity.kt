@@ -567,7 +567,7 @@ class MainActivity : Activity() {
         wrap.addView(TextView(this).apply { text = "Saved into zein-hud-config.json for ZeinClient.jar"; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, 0, 0, dp(10)) })
         hudStudioWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         wrap.addView(hudStudioWrap); scroll.addView(wrap)
-        return wrap
+        return scroll
     }
 
     private fun buildImportBody(): View {
