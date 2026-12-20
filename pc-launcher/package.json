@@ -1,0 +1,22 @@
+{
+  "name": "zein-launcher",
+  "version": "1.0.0",
+  "description": "Original Minecraft Launcher for Zein Client",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.zein.launcher",
+    "productName": "ZeinLauncher",
+    "win": {
+      "target": ["portable"]
+    }
+  }
+}
