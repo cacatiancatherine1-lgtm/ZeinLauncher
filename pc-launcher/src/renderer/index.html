@@ -2,125 +2,145 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>ZEIN LAUNCHER</title>
+  <title>ZEIN CLIENT</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="titlebar">
-    <div class="brand-top">ZEIN <span>LAUNCHER</span></div>
-    <div class="window-controls">
-      <button id="minBtn">—</button>
-      <button id="maxBtn">□</button>
-      <button id="closeBtn" class="close">✕</button>
+  <!-- TOP COMMAND BAR -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="title-drag">
+        <div class="logo-mark">Z</div>
+        <span class="brand-name">ZEIN CLIENT</span>
+      </div>
     </div>
-  </div>
 
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="brand-side">ZEIN <span>LAUNCHER</span></div>
+    <nav class="nav-row">
+      <button class="nav-pill active" data-tab="home">Home</button>
+      <button class="nav-pill" data-tab="versions">Versions</button>
+      <button class="nav-pill" data-tab="mods">Mods</button>
+      <button class="nav-pill" data-tab="controls">Controls</button>
+      <button class="nav-pill" data-tab="settings">Settings</button>
+      <button class="nav-pill" data-tab="console">Log</button>
+    </nav>
 
-      <div class="profile-card">
-        <div class="avatar">Z</div>
-        <div class="profile-info">
+    <div class="right-bar">
+      <div id="topAccountBadge" class="account-pill">● ZeinPlayer</div>
+      <div class="win-btns">
+        <button id="minBtn">—</button>
+        <button id="maxBtn">□</button>
+        <button id="closeBtn" class="close">✕</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- HOME TAB -->
+    <section id="tab-home" class="tab active">
+      <div class="home-split">
+        <!-- LEFT SHOWCASE: SKIN CARD -->
+        <aside class="skin-card">
+          <div class="card-kicker">ZEIN PROFILE</div>
+          <canvas id="skinCanvas" width="160" height="220"></canvas>
           <input id="playerName" type="text" value="ZeinPlayer" maxlength="16" />
-          <small class="online-dot">● Online Ready</small>
+          <small class="sub-tag">Java Edition • Fabric Ready</small>
+        </aside>
+
+        <!-- RIGHT HERO + LAUNCH DOCK -->
+        <div class="right-col">
+          <div class="hero-card">
+            <div class="hero-kicker">ZEIN HORIZON • ORIGINAL SOURCE</div>
+            <h1>Build Your Java World</h1>
+            <p>Phase 1 Active: Original Zein Command Layout, Mojang SHA-1 Downloader, at Launching Modal.</p>
+            <div class="quick-strip">
+              <button class="quick-btn" data-jump="controls">Keybinds</button>
+              <button class="quick-btn" data-jump="mods">Zein Mods</button>
+              <button class="quick-btn" data-jump="console">Live Console</button>
+            </div>
+          </div>
+
+          <div class="launch-dock">
+            <div class="dock-inputs">
+              <div class="dock-row-top">
+                <select id="versionSelect"></select>
+                <input id="serverInput" type="text" value="play.zeinmc.net" placeholder="Server IP" />
+              </div>
+              <div id="homeStatusText" class="dock-status">Ready • RAM 2048MB</div>
+              <div class="progress-track"><div id="homeProgressFill" class="progress-fill"></div></div>
+            </div>
+            <button id="launchBtn" class="launch-btn">▶ LAUNCH</button>
+          </div>
         </div>
       </div>
+    </section>
 
-      <nav class="nav">
-        <button class="nav-item active" data-tab="play">▶ &nbsp; Play</button>
-        <button class="nav-item" data-tab="mods">★ &nbsp; Zein Mods</button>
-        <button class="nav-item" data-tab="settings">⚙ &nbsp; Settings</button>
-        <button class="nav-item" data-tab="console">&gt;_ &nbsp; Console</button>
-      </nav>
+    <!-- VERSIONS TAB -->
+    <section id="tab-versions" class="tab">
+      <h2>Minecraft Java Releases</h2>
+      <p class="muted">Click Select to set the version on your Launch Dock.</p>
+      <div id="versionsList" class="stack-list"></div>
+    </section>
 
-      <div class="sidebar-footer">v1.1.0 • ORIGINAL</div>
-    </aside>
+    <!-- MODS TAB -->
+    <section id="tab-mods" class="tab">
+      <h2>Zein Client Modules</h2>
+      <p class="muted">Configured para sa Phase 2 ZeinClient.jar (Fabric).</p>
+      <div id="modsList" class="stack-list"></div>
+    </section>
 
-    <main class="content">
-      <!-- PLAY TAB -->
-      <section id="tab-play" class="tab active">
-        <div class="hero">
-          <div class="hero-tag">CUSTOM MINECRAFT CLIENT</div>
-          <h1>ZEIN CLIENT</h1>
-          <p>Clean, mabilis, at sariling gawang launcher para sa Android at PC.</p>
+    <!-- CONTROLS TAB -->
+    <section id="tab-controls" class="tab">
+      <h2>PC Keybinds & Controls</h2>
+      <p class="muted">Ito ang PC counterpart ng Android Touch Controls Editor.</p>
+      <div id="controlsList" class="stack-list"></div>
+    </section>
 
-          <div class="play-controls-row">
-            <div class="left-inputs">
-              <label>Game Version</label>
-              <select id="versionSelect"></select>
-
-              <label style="margin-top: 10px;">Server IP:Port</label>
-              <input id="serverInput" type="text" value="play.zeinmc.net:19132" placeholder="play.zeinmc.net:19132" />
-            </div>
-
-            <button id="launchBtn" class="play-btn">LAUNCH<br />GAME</button>
-          </div>
-
-          <div class="progress-wrap">
-            <div class="progress-info">
-              <span id="statusText">Status: Ready to launch • RAM 2048MB</span>
-              <span id="percentText">0%</span>
-            </div>
-            <div class="progress-track">
-              <div id="progressFill" class="progress-fill"></div>
-            </div>
-          </div>
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="tab">
+      <h2>Launcher Settings</h2>
+      <div class="panel-card">
+        <label>Allocated JVM Memory: <strong id="ramLabel">2048 MB</strong></label>
+        <input id="ramSlider" type="range" min="1024" max="8192" step="1024" value="2048" />
+        <label>Java Executable Path</label>
+        <input id="javaPath" type="text" value="java" />
+        <label>Game Directory</label>
+        <input id="gameDirInput" type="text" readonly />
+        <div class="save-row">
+          <button id="saveSettingsBtn" class="accent-btn">SAVE SETTINGS</button>
+          <span id="saveMsg" class="save-msg"></span>
         </div>
+      </div>
+    </section>
 
-        <div class="info-cards-row">
-          <div class="mini-card">
-            <h4>Desktop Mode</h4>
-            <p>Auto-fit para sa PC gaming</p>
-          </div>
-          <div class="mini-card">
-            <h4>Zein Mods</h4>
-            <p>Ready for HUD &amp; PvP toggles</p>
-          </div>
-          <div class="mini-card">
-            <h4>Original Code</h4>
-            <p>100% clean Zein source</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- ZEIN MODS TAB -->
-      <section id="tab-mods" class="tab">
-        <h2>Zein Client Modules</h2>
-        <p class="muted">Piliin ang mga client modules na gusto mong i-activate.</p>
-        <div id="modsList" class="mods-list"></div>
-      </section>
-
-      <!-- SETTINGS TAB -->
-      <section id="tab-settings" class="tab">
-        <h2>Launcher Settings</h2>
-        <div class="setting-box">
-          <label>Allocated RAM Profile: <strong id="ramLabel">2048 MB</strong></label>
-          <input id="ramSlider" type="range" min="1024" max="8192" step="1024" value="2048" />
-
-          <label style="margin-top: 8px;">Java Executable Path</label>
-          <input id="javaPath" type="text" value="java" />
-
-          <label style="margin-top: 8px;">Game Folder</label>
-          <input id="gameDirInput" type="text" readonly />
-
-          <div class="save-row">
-            <button id="saveSettingsBtn" class="save-btn">SAVE SETTINGS</button>
-            <span id="saveMsg" class="save-msg"></span>
-          </div>
-        </div>
-      </section>
-
-      <!-- CONSOLE TAB -->
-      <section id="tab-console" class="tab">
-        <div class="console-header">
-          <h2>Launcher Console</h2>
-          <button id="clearConsoleBtn" class="clear-btn">Clear</button>
-        </div>
-        <pre id="consoleBox" class="console">[ZEIN] PC Launcher initialized.
+    <!-- CONSOLE TAB -->
+    <section id="tab-console" class="tab">
+      <div class="console-head">
+        <h2>Live Console</h2>
+        <button id="clearConsoleBtn" class="ghost-btn">Clear</button>
+      </div>
+      <pre id="consoleBox" class="console">[ZEIN] Zein Horizon Phase 1 ready.
 </pre>
-      </section>
-    </main>
+    </section>
+  </main>
+
+  <!-- LAUNCHING MODAL -->
+  <div id="launchModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3>Launching Zein Client</h3>
+          <small id="modalSub">Preparing Java environment...</small>
+        </div>
+        <span id="modalPercent" class="modal-pct">0%</span>
+      </div>
+      <div class="progress-track modal-track"><div id="modalProgressFill" class="progress-fill"></div></div>
+      <div id="modalStatus" class="modal-status">Initializing...</div>
+      <pre id="modalLogBox" class="modal-log hidden"></pre>
+      <div class="modal-actions">
+        <button id="toggleModalLogBtn" class="ghost-btn">Live Log</button>
+        <button id="closeModalBtn" class="danger-btn">Close</button>
+      </div>
+    </div>
   </div>
 
   <script src="app.js"></script>
