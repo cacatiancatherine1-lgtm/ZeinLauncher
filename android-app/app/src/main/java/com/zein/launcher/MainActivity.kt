@@ -92,6 +92,31 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val crashFile = File(filesDir, "last_crash.txt")
+        Thread.setDefaultUncaughtExceptionHandler { _, e ->
+            runCatching { crashFile.writeText(android.util.Log.getStackTraceString(e)) }
+        }
+        try {
+            initLauncher(crashFile)
+        } catch (t: Throwable) {
+            showFatal(android.util.Log.getStackTraceString(t))
+        }
+    }
+    private fun showFatal(msg: String) {
+        val tv = TextView(this).apply {
+            text = "ZEIN CRASH:\n\n" + msg
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.parseColor("#111827"))
+            setPadding(36, 48, 36, 36)
+            textSize = 11f
+        }
+        setContentView(ScrollView(this).apply { addView(tv) })
+    }
+    private fun initLauncher(crashFile: File) {
+        if (crashFile.exists()) {
+            val prev = crashFile.readText(); crashFile.delete()
+            showFatal(prev); return
+        }
         store = ZeinStore(this)
 
         val root = FrameLayout(this)
