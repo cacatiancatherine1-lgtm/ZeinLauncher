@@ -17,74 +17,145 @@
     </div>
   </div>
 
-  <!-- HOME FLOATING HUD -->
   <div class="hud">
     <button id="accPillBtn" class="top-acc-pill">
       <canvas id="miniAvatar" width="24" height="24"></canvas>
-      <span id="topPlayerName">ZeinPlayer ▾</span>
+      <span id="topPlayerName">ZeinPlayer (Offline) ▾</span>
     </button>
 
-    <button id="infoBtn" class="top-info-btn">i</button>
+    <div class="top-right-btns">
+      <button id="hudBtn" class="top-action-btn">HUD</button>
+      <button id="importBtn" class="top-action-btn">Import</button>
+    </div>
 
     <div class="instance-block">
       <div class="inst-kicker">ACTIVE INSTANCE</div>
       <div class="inst-title-row">
-        <span id="instanceTitle" class="inst-title">26.4.1 ZeinClient</span>
+        <span id="instanceTitle" class="inst-title">Zein PvP</span>
         <button id="pickVerBtn" class="circle-btn">▾</button>
         <button id="editInstBtn" class="circle-btn">✎</button>
       </div>
-      <div id="instanceMeta" class="inst-meta">26.4.1 &nbsp;|&nbsp; Fabric &nbsp;|&nbsp; Java 21</div>
-      <div id="instanceRam" class="inst-ram">● 2.0 GB RAM allocated &nbsp;•&nbsp; Renderer ZeinGL</div>
+      <div id="instanceMeta" class="inst-meta">1.21.1 | Fabric | Java 21 | 1 mod</div>
+      <div id="instanceRam" class="inst-ram">● 2.0 GB RAM • Competitive</div>
     </div>
 
     <nav class="bottom-nav-pill">
       <button class="dock-btn active" data-panel="home"><span>⌂</span><small>Home</small></button>
       <button class="dock-btn" data-panel="mods"><span>⬇</span><small>Mods</small></button>
-      <button class="dock-btn" data-panel="accounts"><span>☺</span><small>Accounts</small></button>
+      <button class="dock-btn" data-panel="accounts"><span>◈</span><small>Accounts</small></button>
       <button class="dock-btn" data-panel="settings"><span>⚙</span><small>Settings</small></button>
     </nav>
 
-    <canvas id="skinCanvas" class="right-skin" width="120" height="160"></canvas>
+    <canvas id="skinCanvas" class="right-skin" width="128" height="170"></canvas>
     <button id="playBtn" class="play-pill">▶ &nbsp; PLAY</button>
   </div>
 
-  <!-- FLOATING GLASS OVERLAY PANEL -->
   <div id="overlayHost" class="overlay-host hidden">
     <div class="overlay-card">
       <div class="overlay-head">
         <h2 id="overlayTitle">Panel</h2>
-        <button id="closePanelBtn" class="back-btn">✕ Back to Home</button>
+        <button id="closePanelBtn" class="back-btn">✕ Home</button>
       </div>
       <div class="overlay-body">
+        <!-- MODS -->
         <div id="panel-mods" class="panel-pane hidden">
           <div class="row-actions">
-            <button id="enableAllMods" class="ghost-btn">Enable All</button>
-            <button id="disableAllMods" class="danger-btn">Disable All</button>
+            <button id="tabBrowse" class="accent-btn">Modrinth Browse</button>
+            <button id="tabInstalled" class="ghost-btn">Installed</button>
+            <button class="ghost-btn mod-type" data-type="mod">Mods</button>
+            <button class="ghost-btn mod-type" data-type="resourcepack">Packs</button>
+            <button class="ghost-btn mod-type" data-type="shader">Shaders</button>
+          </div>
+          <div class="row-actions">
+            <input id="modSearchInput" type="text" placeholder="Search Modrinth (e.g. sodium, iris)..." />
+            <button id="modSearchBtn" class="accent-btn">Search</button>
           </div>
           <div id="modsList" class="stack-list"></div>
         </div>
 
-        <div id="panel-versions" class="panel-pane hidden">
-          <div class="row-actions">
-            <input id="verSearch" type="text" placeholder="Search version..." />
-            <button class="ghost-btn ver-filter" data-type="release">Releases</button>
-            <button class="ghost-btn ver-filter" data-type="snapshot">Snapshots</button>
+        <!-- PROFILES -->
+        <div id="panel-profiles" class="panel-pane hidden">
+          <div class="row-actions" style="justify-content:space-between;">
+            <span class="muted">Switch, configure, and launch your Zein instances.</span>
+            <button id="newProfileBtn" class="accent-btn">+ New Profile</button>
           </div>
-          <div id="versionsList" class="stack-list"></div>
+          <div id="profileCardsRow" class="cards-hscroll"></div>
+          <div class="setting-group">
+            <div class="row-actions" style="justify-content:space-between;">
+              <strong id="cfgHeader">Configure Profile</strong>
+              <div class="row-actions">
+                <button id="saveProfileBtn" class="ghost-btn">Save Changes</button>
+                <button id="launchProfileBtn" class="accent-btn">▶ Launch</button>
+              </div>
+            </div>
+            <div class="two-col">
+              <div class="col-box">
+                <label>Profile Name</label>
+                <input id="cfgName" type="text" />
+                <label>Version &amp; Loader</label>
+                <div class="row-actions">
+                  <button id="cfgFabric" class="ghost-btn">Fabric</button>
+                  <button id="cfgVanilla" class="ghost-btn">Vanilla</button>
+                  <select id="cfgVersion"></select>
+                </div>
+              </div>
+              <div class="col-box">
+                <label>Optimization Preset</label>
+                <div class="row-actions">
+                  <button class="ghost-btn preset-btn" data-preset="Low-End">Low-End</button>
+                  <button class="ghost-btn preset-btn" data-preset="Balanced">Balanced</button>
+                  <button class="ghost-btn preset-btn" data-preset="Competitive">Competitive</button>
+                </div>
+                <label>Profile Icon</label>
+                <div class="row-actions">
+                  <button class="ghost-btn icon-btn" data-icon="⚡">⚡</button>
+                  <button class="ghost-btn icon-btn" data-icon="⚔">⚔</button>
+                  <button class="ghost-btn icon-btn" data-icon="🛡">🛡</button>
+                  <button class="ghost-btn icon-btn" data-icon="❄">❄</button>
+                  <button class="ghost-btn icon-btn" data-icon="🔥">🔥</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
+        <!-- ACCOUNTS -->
         <div id="panel-accounts" class="panel-pane hidden">
-          <div class="row-actions">
-            <input id="newAccName" type="text" placeholder="New username..." />
-            <select id="newAccSkin">
-              <option value="Frost">Frost</option><option value="Cyan">Cyan</option>
-              <option value="Emerald">Emerald</option><option value="Crimson">Crimson</option><option value="Gold">Gold</option>
-            </select>
-            <button id="addAccBtn" class="accent-btn">+ Add Profile</button>
+          <div class="two-col">
+            <div class="setting-group col-box">
+              <div class="row-actions" style="justify-content:space-between;">
+                <strong>Saved Accounts</strong>
+                <button id="uploadSkinBtn" class="ghost-btn">Upload Skin (.png)</button>
+              </div>
+              <div id="accountsList" class="stack-list"></div>
+            </div>
+            <div class="setting-group col-box">
+              <strong>Add Account</strong>
+              <div class="row-actions">
+                <button class="ghost-btn auth-tab" data-auth="microsoft">Microsoft</button>
+                <button class="ghost-btn auth-tab" data-auth="elyby">Ely.by</button>
+                <button class="accent-btn auth-tab" data-auth="offline">Offline</button>
+              </div>
+              <div id="auth-offline" class="auth-pane">
+                <input id="offUser" type="text" placeholder="Username (3-16 chars)" />
+                <button id="addOffBtn" class="accent-btn">Add Offline Profile</button>
+              </div>
+              <div id="auth-elyby" class="auth-pane hidden">
+                <input id="elyUser" type="text" placeholder="Ely.by username or email" />
+                <input id="elyPass" type="password" placeholder="Password" />
+                <input id="ely2fa" type="text" placeholder="2FA Code (optional)" />
+                <button id="addElyBtn" class="accent-btn">Sign in with Ely.by</button>
+              </div>
+              <div id="auth-microsoft" class="auth-pane hidden">
+                <input id="msClientId" type="text" placeholder="Approved Azure App Client ID" />
+                <small id="msStatus" class="muted"></small>
+                <button id="addMsBtn" class="accent-btn">Continue with Microsoft</button>
+              </div>
+            </div>
           </div>
-          <div id="accountsList" class="stack-list"></div>
         </div>
 
+        <!-- SETTINGS -->
         <div id="panel-settings" class="panel-pane hidden">
           <div class="setting-group">
             <label id="ramLabel">Allocated RAM: 2.0 GB (2048 MB)</label>
@@ -105,13 +176,19 @@
           </div>
         </div>
 
-        <div id="panel-hub" class="panel-pane hidden">
+        <!-- HUD -->
+        <div id="panel-hud" class="panel-pane hidden">
+          <p class="muted">Synced into zein-hud-config.json when launching.</p>
+          <div id="hudList" class="stack-list"></div>
+        </div>
+
+        <!-- IMPORT & LOG -->
+        <div id="panel-import" class="panel-pane hidden">
           <div class="row-actions">
-            <input id="newSrvName" type="text" placeholder="Server name" />
-            <input id="newSrvIp" type="text" placeholder="Server IP" />
-            <button id="addSrvBtn" class="accent-btn">+ Add Server</button>
+            <button class="accent-btn imp-btn" data-type="mod">Import Mod (.jar)</button>
+            <button class="ghost-btn imp-btn" data-type="resourcepack">Import Pack (.zip)</button>
+            <button class="ghost-btn imp-btn" data-type="shader">Import Shader (.zip)</button>
           </div>
-          <div id="serversList" class="stack-list"></div>
           <pre id="consoleBox" class="console">[ZEIN] PC Launcher ready.
 </pre>
         </div>
@@ -123,7 +200,7 @@
   <div id="launchModal" class="overlay-host hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <div><h3>Launching Game</h3><small id="modalSub">Preparing...</small></div>
+        <div><h3>Launching Zein Client</h3><small id="modalSub">Preparing...</small></div>
         <span id="modalPct">0%</span>
       </div>
       <div class="progress-track"><div id="modalFill" class="progress-fill"></div></div>
