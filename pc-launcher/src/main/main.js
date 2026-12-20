@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('fs/promises');
 const os = require('os');
 const { getReleaseVersions, prepareVersionFiles } = require('./mojang');
 const { launchMinecraft } = require('./runner');
@@ -45,8 +46,13 @@ ipcMain.handle('get-versions', async () => getReleaseVersions());
 ipcMain.handle('launch-game', async (_, cfg) => {
   const gameDir = getZeinDir();
   try {
+    await fs.mkdir(gameDir, { recursive: true });
+    if (cfg.hudConfig) {
+      await fs.writeFile(path.join(gameDir, 'zein-hud-config.json'), JSON.stringify(cfg.hudConfig, null, 2));
+      sendLog('[ZEIN] Synced zein-hud-config.json');
+    }
     const versionData = await prepareVersionFiles(cfg.versionId, gameDir, sendLog, sendProgress);
-    sendProgress(100, 'Launching Minecraft...');
+    sendProgress(100, 'Launching Minecraft with ZeinClient...');
     await launchMinecraft({
       versionData,
       gameDir,

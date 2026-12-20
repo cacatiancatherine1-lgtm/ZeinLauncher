@@ -86,6 +86,6 @@ public class ZeinTitleScreen extends Screen {
         ctx.drawCenteredTextWithShadow(textRenderer, Text.literal("§a● Online"), cardX + 64, cardY + 90, 0x10B981);
 
         // Footer
-        ctx.drawTextWithShadow(textRenderer, Text.literal("Minecraft 1.21.1 | ZeinClient/Fabric"), 12, this.height - 15, 0x94A3B8);
+        ctx.drawTextWithShadow(textRenderer, Text.literal("Minecraft 1.21.1 | ZeinClient/Fabric (" + net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods().size() + " Mods)"), 12, this.height - 15, 0x94A3B8);
     }
 }
