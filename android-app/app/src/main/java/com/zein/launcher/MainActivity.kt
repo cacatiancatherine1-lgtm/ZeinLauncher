@@ -2,20 +2,29 @@ package com.zein.launcher
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.text.Editable
 import android.text.TextWatcher
+import android.util.Base64
 import android.view.*
 import android.widget.*
 import org.json.JSONObject
 import java.io.File
-import java.net.URL
+import java.io.FileOutputStream
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
+
+    companion object {
+        private const val REQ_PICK_SKIN = 701
+        private const val REQ_IMPORT_FILE = 702
+    }
 
     private lateinit var store: ZeinStore
     private lateinit var topAvatar: ZeinAvatarView
@@ -34,9 +43,11 @@ class MainActivity : Activity() {
     private val panelBodies = mutableMapOf<String, View>()
 
     private lateinit var modsListWrap: LinearLayout
+    private lateinit var modSearchBox: EditText
+    private lateinit var profilesListWrap: LinearLayout
     private lateinit var versionsListWrap: LinearLayout
     private lateinit var accountsListWrap: LinearLayout
-    private lateinit var hubServersWrap: LinearLayout
+    private lateinit var hudStudioWrap: LinearLayout
     private lateinit var consoleText: TextView
 
     private lateinit var launchModal: FrameLayout
@@ -48,8 +59,11 @@ class MainActivity : Activity() {
     private lateinit var modalLogScroll: ScrollView
 
     private val allVersions = mutableListOf<McVersionItem>()
-    private var versionFilter = "release"
+    private var modsSubMode = "browse"
+    private var modProjectType = "mod"
+    private var importTargetType = "mod"
     private var versionSearch = ""
+    private var pickingSkinForAccId: String? = null
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
@@ -75,79 +89,62 @@ class MainActivity : Activity() {
 
         val root = FrameLayout(this)
         root.addView(ZeinBackdropView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         })
 
         val homeHud = RelativeLayout(this).apply {
             setPadding(dp(20), dp(14), dp(20), dp(14))
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
+            layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
 
         val accPill = LinearLayout(this).apply {
-            id = View.generateViewId()
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = pillBg("#AA111827", 22, "#38FFFFFF")
-            setPadding(dp(8), dp(6), dp(14), dp(6))
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = pillBg("#AA111827", 22, "#38FFFFFF"); setPadding(dp(8), dp(6), dp(14), dp(6))
             layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply {
-                addRule(RelativeLayout.ALIGN_PARENT_TOP)
-                addRule(RelativeLayout.ALIGN_PARENT_START)
+                addRule(RelativeLayout.ALIGN_PARENT_TOP); addRule(RelativeLayout.ALIGN_PARENT_START)
             }
-            setOnClickListener { openPanel("accounts", "Accounts & Skin") }
+            setOnClickListener { openPanel("accounts", "Accounts & Skins") }
         }
-        topAvatar = ZeinAvatarView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(8) }
-        }
-        topPlayerName = TextView(this).apply {
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-        }
-        accPill.addView(topAvatar)
-        accPill.addView(topPlayerName)
+        topAvatar = ZeinAvatarView(this).apply { layoutParams = LinearLayout.LayoutParams(dp(24), dp(24)).apply { rightMargin = dp(8) } }
+        topPlayerName = TextView(this).apply { textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) }
+        accPill.addView(topAvatar); accPill.addView(topPlayerName)
         homeHud.addView(accPill)
 
-        val infoBtn = Button(this).apply {
-            text = "i"
-            textSize = 14f
-            isAllCaps = false
-            typeface = Typeface.SERIF
-            setTextColor(Color.WHITE)
-            background = pillBg("#AA111827", 20, "#38FFFFFF")
-            layoutParams = RelativeLayout.LayoutParams(dp(38), dp(38)).apply {
-                addRule(RelativeLayout.ALIGN_PARENT_TOP)
-                addRule(RelativeLayout.ALIGN_PARENT_END)
+        val topRight = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply {
+                addRule(RelativeLayout.ALIGN_PARENT_TOP); addRule(RelativeLayout.ALIGN_PARENT_END)
             }
-            setOnClickListener { openPanel("hub", "Zein Hub & Live Log") }
         }
-        homeHud.addView(infoBtn)
+        topRight.addView(Button(this).apply {
+            text = "HUD"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = pillBg("#AA111827", 18, "#38FFFFFF"); setPadding(dp(12), 0, dp(12), 0)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply { rightMargin = dp(8) }
+            setOnClickListener { openPanel("hud", "Zein PvP HUD Studio") }
+        })
+        topRight.addView(Button(this).apply {
+            text = "Import"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = pillBg("#AA111827", 18, "#38FFFFFF"); setPadding(dp(12), 0, dp(12), 0)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36))
+            setOnClickListener { openPanel("import", "Import Hub & Console") }
+        })
+        homeHud.addView(topRight)
 
         val navPill = LinearLayout(this).apply {
-            id = View.generateViewId()
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = pillBg("#CC0B111C", 26, "#30FFFFFF")
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+            id = View.generateViewId(); orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = pillBg("#CC0B111C", 26, "#30FFFFFF"); setPadding(dp(8), dp(4), dp(8), dp(4))
             layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(52)).apply {
-                addRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
-                addRule(RelativeLayout.ALIGN_PARENT_START)
+                addRule(RelativeLayout.ALIGN_PARENT_BOTTOM); addRule(RelativeLayout.ALIGN_PARENT_START)
             }
         }
         listOf(
             Triple("home", "⌂", "Home"),
             Triple("mods", "⬇", "Mods"),
-            Triple("accounts", "☺", "Accounts"),
+            Triple("accounts", "◈", "Accounts"),
             Triple("settings", "⚙", "Settings")
         ).forEach { (key, icon, label) ->
             val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(14), dp(4), dp(14), dp(4))
                 layoutParams = LinearLayout.LayoutParams(dp(74), dp(42))
                 setOnClickListener { if (key == "home") closePanel() else openPanel(key, label) }
@@ -155,84 +152,56 @@ class MainActivity : Activity() {
             val ic = TextView(this).apply { text = icon; textSize = 13f; gravity = Gravity.CENTER; setTextColor(Color.WHITE) }
             val lb = TextView(this).apply { text = label; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER }
             item.addView(ic); item.addView(lb)
-            dockNavBtns[key] = item; dockNavLabels[key] = lb
-            navPill.addView(item)
+            dockNavBtns[key] = item; dockNavLabels[key] = lb; navPill.addView(item)
         }
         homeHud.addView(navPill)
 
         val instanceBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                addRule(RelativeLayout.ABOVE, navPill.id)
-                addRule(RelativeLayout.ALIGN_PARENT_START)
-                bottomMargin = dp(14)
+                addRule(RelativeLayout.ABOVE, navPill.id); addRule(RelativeLayout.ALIGN_PARENT_START); bottomMargin = dp(14)
             }
         }
         instanceBox.addView(TextView(this).apply {
-            text = "ACTIVE INSTANCE"
-            textSize = 10f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#CBD5E1"))
-            letterSpacing = 0.16f
+            text = "ACTIVE INSTANCE"; textSize = 10f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#CBD5E1")); letterSpacing = 0.16f
         })
-
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(2))
-        }
+        val titleRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         instanceTitle = TextView(this).apply {
-            textSize = 27f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            setShadowLayer(8f, 0f, 3f, Color.BLACK)
+            textSize = 26f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); setShadowLayer(8f, 0f, 3f, Color.BLACK)
         }
-        val pickVerBtn = Button(this).apply {
-            text = "▾"
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            background = pillBg("#99111827", 16, "#40FFFFFF")
+        titleRow.addView(instanceTitle)
+        titleRow.addView(Button(this).apply {
+            text = "▾"; textSize = 13f; setTextColor(Color.WHITE); background = pillBg("#99111827", 16, "#40FFFFFF")
             layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { leftMargin = dp(10) }
-            setOnClickListener { openPanel("versions", "Select Version") }
-        }
-        val editInstBtn = Button(this).apply {
-            text = "✎"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            background = pillBg("#99111827", 16, "#40FFFFFF")
+            setOnClickListener { openPanel("profiles", "Profiles & Versions") }
+        })
+        titleRow.addView(Button(this).apply {
+            text = "✎"; textSize = 12f; setTextColor(Color.WHITE); background = pillBg("#99111827", 16, "#40FFFFFF")
             layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { leftMargin = dp(6) }
-            setOnClickListener { showEditInstanceDialog() }
-        }
-        titleRow.addView(instanceTitle); titleRow.addView(pickVerBtn); titleRow.addView(editInstBtn)
+            setOnClickListener { showEditProfileDialog() }
+        })
         instanceBox.addView(titleRow)
-
         instanceMeta = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#E2E8F0")) }
         instanceRam = TextView(this).apply { textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")); setPadding(0, dp(3), 0, 0) }
         instanceBox.addView(instanceMeta); instanceBox.addView(instanceRam)
         homeHud.addView(instanceBox)
 
         playBtn = Button(this).apply {
-            id = View.generateViewId()
-            text = "▶   PLAY"
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            id = View.generateViewId(); text = "▶   PLAY"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
             background = accentPillBg(26)
             layoutParams = RelativeLayout.LayoutParams(dp(168), dp(52)).apply {
-                addRule(RelativeLayout.ALIGN_PARENT_BOTTOM)
-                addRule(RelativeLayout.ALIGN_PARENT_END)
+                addRule(RelativeLayout.ALIGN_PARENT_BOTTOM); addRule(RelativeLayout.ALIGN_PARENT_END)
             }
             setOnClickListener { startLaunchModal() }
         }
         homeHud.addView(playBtn)
 
         homeSkinView = ZeinSkinView(this).apply {
-            layoutParams = RelativeLayout.LayoutParams(dp(120), dp(155)).apply {
-                addRule(RelativeLayout.ABOVE, playBtn.id)
-                addRule(RelativeLayout.ALIGN_PARENT_END)
-                rightMargin = dp(20); bottomMargin = dp(8)
+            layoutParams = RelativeLayout.LayoutParams(dp(120), dp(165)).apply {
+                addRule(RelativeLayout.ABOVE, playBtn.id); addRule(RelativeLayout.ALIGN_PARENT_END); rightMargin = dp(20); bottomMargin = dp(8)
             }
-            setOnClickListener { openPanel("accounts", "Accounts & Skin") }
+            setOnClickListener { openPanel("accounts", "Accounts & Skins") }
         }
         homeHud.addView(homeSkinView)
         root.addView(homeHud)
@@ -249,15 +218,11 @@ class MainActivity : Activity() {
 
     private fun buildOverlayHost(): FrameLayout {
         val host = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#B305080F"))
-            visibility = View.GONE
-            isClickable = true
-            setPadding(dp(28), dp(18), dp(28), dp(18))
+            setBackgroundColor(Color.parseColor("#B305080F")); visibility = View.GONE; isClickable = true
+            setPadding(dp(24), dp(16), dp(24), dp(16))
         }
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = pillBg("#EB0D131F", 18, "#33FFFFFF")
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            orientation = LinearLayout.VERTICAL; background = pillBg("#EB0D131F", 18, "#33FFFFFF"); setPadding(dp(16), dp(14), dp(16), dp(14))
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(10)) }
@@ -267,86 +232,114 @@ class MainActivity : Activity() {
         }
         head.addView(overlayTitle)
         head.addView(Button(this).apply {
-            text = "✕  Back to Home"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
-            background = pillBg("#1E293B", 12, "#475569"); setPadding(dp(12), 0, dp(12), 0)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32))
+            text = "✕  Home"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#1E293B", 12, "#475569")
+            setPadding(dp(12), 0, dp(12), 0); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32))
             setOnClickListener { closePanel() }
         })
         card.addView(head)
 
         val bodyFrame = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
         panelBodies["mods"] = buildModsBody()
-        panelBodies["versions"] = buildVersionsBody()
+        panelBodies["profiles"] = buildProfilesBody()
         panelBodies["accounts"] = buildAccountsBody()
         panelBodies["settings"] = buildSettingsBody()
-        panelBodies["hub"] = buildHubBody()
+        panelBodies["hud"] = buildHudBody()
+        panelBodies["import"] = buildImportBody()
         panelBodies.values.forEach { bodyFrame.addView(it) }
-        card.addView(bodyFrame)
-        host.addView(card)
+        card.addView(bodyFrame); host.addView(card)
         return host
     }
 
     private fun buildModsBody(): View {
-        val scroll = ScrollView(this)
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(10)) }
-        bar.addView(Button(this).apply {
-            text = "Enable All"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
-            background = pillBg("#132033", 10, "#334155")
-            layoutParams = LinearLayout.LayoutParams(dp(100), dp(34)).apply { rightMargin = dp(8) }
-            setOnClickListener { store.getMods().forEach { store.setMod(it.key, true) }; renderMods() }
-        })
-        bar.addView(Button(this).apply {
-            text = "Disable All"; textSize = 11f; isAllCaps = false; setTextColor(Color.parseColor("#FCA5A5"))
-            background = pillBg("#261219", 10, "#7F1D1D")
-            layoutParams = LinearLayout.LayoutParams(dp(100), dp(34))
-            setOnClickListener { store.getMods().forEach { store.setMod(it.key, false) }; renderMods() }
-        })
-        wrap.addView(bar)
-        modsListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        wrap.addView(modsListWrap)
-        scroll.addView(wrap)
-        return scroll
-    }
+        val topTabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
+        listOf("browse" to "Modrinth Browse", "installed" to "Installed").forEach { (m, l) ->
+            topTabs.addView(Button(this).apply {
+                text = l; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#132033", 10, "#334155")
+                layoutParams = LinearLayout.LayoutParams(dp(135), dp(32)).apply { rightMargin = dp(6) }
+                setOnClickListener { modsSubMode = m; refreshModsTab() }
+            })
+        }
+        listOf("mod" to "Mods", "resourcepack" to "Packs", "shader" to "Shaders").forEach { (t, l) ->
+            topTabs.addView(Button(this).apply {
+                text = l; textSize = 11f; isAllCaps = false; setTextColor(Color.parseColor("#38BDF8")); background = pillBg("#091521", 10, "#155E75")
+                layoutParams = LinearLayout.LayoutParams(dp(76), dp(32)).apply { rightMargin = dp(5) }
+                setOnClickListener { modProjectType = t; refreshModsTab() }
+            })
+        }
+        wrap.addView(topTabs)
 
-    private fun buildVersionsBody(): View {
-        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
-        val search = EditText(this).apply {
-            hint = "Search version..."; textSize = 12f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+        val searchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
+        modSearchBox = EditText(this).apply {
+            hint = "Search Modrinth (e.g. sodium, iris, bsl)..."; textSize = 12f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
             background = pillBg("#070B12", 10, "#334155"); setPadding(dp(12), dp(6), dp(12), dp(6)); isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(0, dp(36), 1f).apply { rightMargin = dp(8) }
+        }
+        searchRow.addView(modSearchBox)
+        searchRow.addView(Button(this).apply {
+            text = "Search"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = accentPillBg(10); layoutParams = LinearLayout.LayoutParams(dp(90), dp(36))
+            setOnClickListener { modsSubMode = "browse"; refreshModsTab() }
+        })
+        wrap.addView(searchRow)
+
+        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        modsListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(modsListWrap); wrap.addView(scroll)
+        return wrap
+    }
+
+    private fun buildProfilesBody(): View {
+        val scroll = ScrollView(this)
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
+        top.addView(Button(this).apply {
+            text = "+ New Profile"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = accentPillBg(10); layoutParams = LinearLayout.LayoutParams(dp(125), dp(34)).apply { rightMargin = dp(8) }
+            setOnClickListener { showAddProfileDialog() }
+        })
+        val search = EditText(this).apply {
+            hint = "Filter Mojang versions..."; textSize = 12f; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY)
+            background = pillBg("#070B12", 10, "#334155"); setPadding(dp(10), dp(6), dp(10), dp(6)); isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
             addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable?) { versionSearch = s?.toString()?.trim() ?: ""; renderVersions() }
+                override fun afterTextChanged(s: Editable?) { versionSearch = s?.toString()?.trim() ?: ""; renderVersionsList() }
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             })
         }
-        row.addView(search)
-        listOf("release" to "Releases", "snapshot" to "Snapshots").forEachIndexed { i, (k, l) ->
-            row.addView(Button(this).apply {
-                text = l; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
-                background = pillBg("#132033", 10, "#334155")
-                layoutParams = LinearLayout.LayoutParams(dp(90), dp(34)).apply { if (i == 0) rightMargin = dp(6) }
-                setOnClickListener { versionFilter = k; renderVersions() }
-            })
-        }
-        wrap.addView(row)
-        val scroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f) }
+        top.addView(search); wrap.addView(top)
+        profilesListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(profilesListWrap)
+        wrap.addView(TextView(this).apply { text = "Quick Switch Mojang Version"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(10), 0, dp(6)) })
         versionsListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        scroll.addView(versionsListWrap); wrap.addView(scroll)
-        return wrap
+        wrap.addView(versionsListWrap); scroll.addView(wrap)
+        return scroll
     }
 
     private fun buildAccountsBody(): View {
         val scroll = ScrollView(this)
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        wrap.addView(Button(this).apply {
-            text = "+ Add New Profile"; textSize = 12f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            background = accentPillBg(10)
-            layoutParams = LinearLayout.LayoutParams(dp(160), dp(36)).apply { bottomMargin = dp(10) }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(10)) }
+        top.addView(Button(this).apply {
+            text = "+ Add Profile"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = accentPillBg(10); layoutParams = LinearLayout.LayoutParams(dp(120), dp(36)).apply { rightMargin = dp(8) }
             setOnClickListener { showAddAccountDialog() }
         })
+        top.addView(Button(this).apply {
+            text = "Upload Skin (.png)"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
+            background = pillBg("#132033", 10, "#06B6D4"); layoutParams = LinearLayout.LayoutParams(dp(140), dp(36)).apply { rightMargin = dp(8) }
+            setOnClickListener {
+                pickingSkinForAccId = store.activeAccount().id
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "image/png" }, REQ_PICK_SKIN)
+            }
+        })
+        top.addView(Button(this).apply {
+            text = "Sync Mojang IGN"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
+            background = pillBg("#132033", 10, "#10B981"); layoutParams = LinearLayout.LayoutParams(dp(130), dp(36))
+            setOnClickListener { syncMojangSkin(store.activeAccount()) }
+        })
+        wrap.addView(top)
         accountsListWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         wrap.addView(accountsListWrap); scroll.addView(wrap)
         return scroll
@@ -372,17 +365,17 @@ class MainActivity : Activity() {
             })
         }
         wrap.addView(ramLabel); wrap.addView(seek)
-        wrap.addView(TextView(this).apply { text = "Renderer"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(4), 0, dp(6)) })
+        wrap.addView(TextView(this).apply { text = "Java Renderer"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(4), 0, dp(6)) })
         val renRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("ZeinGL", "MobileGlues", "ANGLE").forEachIndexed { i, r ->
+        listOf("MobileGlues", "GL4ES", "ANGLE", "Zink").forEachIndexed { i, r ->
             renRow.addView(Button(this).apply {
                 text = r; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#132033", 10, "#334155")
-                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { if (i < 2) rightMargin = dp(6) }
+                layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { if (i < 3) rightMargin = dp(6) }
                 setOnClickListener { store.rendererName = r; refreshHomeUI(); Toast.makeText(this@MainActivity, "Renderer: $r", Toast.LENGTH_SHORT).show() }
             })
         }
         wrap.addView(renRow)
-        wrap.addView(TextView(this).apply { text = "Button Accent Color"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(12), 0, dp(6)) })
+        wrap.addView(TextView(this).apply { text = "Accent Color"; textSize = 12f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, dp(12), 0, dp(6)) })
         val colRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("Cyan", "Coral", "Emerald", "Gold").forEachIndexed { i, t ->
             colRow.addView(Button(this).apply {
@@ -395,33 +388,258 @@ class MainActivity : Activity() {
         return scroll
     }
 
-    private fun buildHubBody(): View {
+    private fun buildHudBody(): View {
         val scroll = ScrollView(this)
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(8)) }
-        top.addView(TextView(this).apply {
-            text = "Featured Servers"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        top.addView(Button(this).apply {
-            text = "+ Add Server"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
-            background = accentPillBg(10); layoutParams = LinearLayout.LayoutParams(dp(110), dp(32))
-            setOnClickListener { showAddServerDialog() }
-        })
-        wrap.addView(top)
-        hubServersWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        wrap.addView(hubServersWrap)
         wrap.addView(TextView(this).apply {
-            text = "Console Log"; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            setPadding(0, dp(12), 0, dp(6))
+            text = "Saved into zein-hud-config.json for ZeinClient.jar"
+            textSize = 11f; setTextColor(Color.parseColor("#94A3B8")); setPadding(0, 0, 0, dp(10))
         })
+        hudStudioWrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(hudStudioWrap); scroll.addView(wrap)
+        return scroll
+    }
+
+    private fun buildImportBody(): View {
+        val scroll = ScrollView(this)
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(10)) }
+        listOf("mod" to "Import Mod (.jar)", "resourcepack" to "Import Pack (.zip)", "shader" to "Import Shader (.zip)").forEachIndexed { i, (t, lbl) ->
+            row.addView(Button(this).apply {
+                text = lbl; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#132033", 10, "#06B6D4")
+                layoutParams = LinearLayout.LayoutParams(0, dp(38), 1f).apply { if (i < 2) rightMargin = dp(8) }
+                setOnClickListener {
+                    importTargetType = t
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, REQ_IMPORT_FILE)
+                }
+            })
+        }
+        wrap.addView(row)
         consoleText = TextView(this).apply {
-            text = "[ZEIN] Launcher ready.\n"; textSize = 11f; typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#CBD5E1")); background = pillBg("#070B12", 10, "#1E293B")
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            text = "[ZEIN] Modrinth + Fabric + Import Hub ready.\n"; textSize = 11f; typeface = Typeface.MONOSPACE
+            setTextColor(Color.parseColor("#CBD5E1")); background = pillBg("#070B12", 10, "#1E293B"); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         wrap.addView(consoleText); scroll.addView(wrap)
         return scroll
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        if (requestCode == REQ_PICK_SKIN) {
+            val accId = pickingSkinForAccId ?: store.activeAccount().id
+            try {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val bmp = BitmapFactory.decodeStream(input) ?: return
+                    val norm = ZeinSkinHelper.normalizeSkin(bmp)
+                    val outDir = File(filesDir, "skins").apply { mkdirs() }
+                    FileOutputStream(File(outDir, "$accId.png")).use { norm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                    refreshHomeUI(); renderAccounts()
+                    Toast.makeText(this, "Skin updated!", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) { Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_SHORT).show() }
+        } else if (requestCode == REQ_IMPORT_FILE) {
+            val prof = store.activeProfile()
+            var fileName = "imported_${System.currentTimeMillis()}.jar"
+            contentResolver.query(uri, null, null, null, null)?.use { c ->
+                val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (c.moveToFirst() && idx >= 0) fileName = c.getString(idx)
+            }
+            val dest = File(ZeinBackend.folderForType(this, prof.id, importTargetType), fileName)
+            contentResolver.openInputStream(uri)?.use { inp -> dest.outputStream().use { out -> inp.copyTo(out) } }
+            appendLog("[IMPORT] Saved $fileName -> ${prof.name}/$importTargetType")
+            Toast.makeText(this, "Imported $fileName!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun refreshModsTab() {
+        val prof = store.activeProfile()
+        if (modsSubMode == "installed") {
+            val files = ZeinBackend.listInstalled(this, prof.id, modProjectType)
+            modsListWrap.removeAllViews()
+            if (files.isEmpty()) {
+                modsListWrap.addView(TextView(this).apply { text = "No installed $modProjectType files yet."; setTextColor(Color.parseColor("#94A3B8")); setPadding(dp(8), dp(16), 0, 0) })
+                return
+            }
+            files.forEach { f ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    background = pillBg("#131C2B", 12, "#1E293B"); setPadding(dp(14), dp(10), dp(14), dp(10))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
+                }
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+                col.addView(TextView(this).apply { text = f.name; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+                col.addView(TextView(this).apply { text = "${f.length() / 1024} KB"; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
+                row.addView(col)
+                row.addView(Button(this).apply {
+                    text = "Delete"; textSize = 11f; isAllCaps = false; setTextColor(Color.parseColor("#FCA5A5")); background = pillBg("#261219", 8, "#7F1D1D")
+                    layoutParams = LinearLayout.LayoutParams(dp(78), dp(32))
+                    setOnClickListener { f.delete(); refreshModsTab() }
+                })
+                modsListWrap.addView(row)
+            }
+            return
+        }
+
+        modsListWrap.removeAllViews()
+        modsListWrap.addView(TextView(this).apply { text = "Searching Modrinth ($modProjectType)..."; setTextColor(Color.parseColor("#38BDF8")); setPadding(dp(4), dp(8), 0, 0) })
+        val q = modSearchBox.text.toString().trim()
+        thread {
+            try {
+                val hits = ZeinBackend.searchModrinth(q, modProjectType, prof.mcVersion)
+                runOnUiThread {
+                    modsListWrap.removeAllViews()
+                    hits.forEach { hit ->
+                        val row = LinearLayout(this).apply {
+                            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                            background = pillBg("#131C2B", 12, "#1E293B"); setPadding(dp(12), dp(10), dp(12), dp(10))
+                            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
+                        }
+                        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(8) } }
+                        col.addView(TextView(this).apply { text = "${hit.title}  •  by ${hit.author}"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+                        col.addView(TextView(this).apply { text = hit.desc; maxLines = 2; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
+                        val dlBtn = Button(this).apply {
+                            text = "Install"; textSize = 11f; isAllCaps = false; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+                            background = accentPillBg(8); layoutParams = LinearLayout.LayoutParams(dp(82), dp(34))
+                        }
+                        dlBtn.setOnClickListener {
+                            dlBtn.text = "..."; dlBtn.isEnabled = false
+                            thread {
+                                try {
+                                    val fn = ZeinBackend.installModrinth(this, prof.id, hit.id, modProjectType, prof.mcVersion)
+                                    appendLog("[MODRINTH] Installed $fn into ${prof.name}")
+                                    runOnUiThread { dlBtn.text = "Installed" }
+                                } catch (e: Exception) {
+                                    runOnUiThread { dlBtn.text = "Retry"; dlBtn.isEnabled = true; Toast.makeText(this, "Err: ${e.message}", Toast.LENGTH_SHORT).show() }
+                                }
+                            }
+                        }
+                        row.addView(col); row.addView(dlBtn); modsListWrap.addView(row)
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { modsListWrap.removeAllViews(); modsListWrap.addView(TextView(this).apply { text = "Modrinth error: ${e.message}"; setTextColor(Color.RED) }) }
+            }
+        }
+    }
+
+    private fun renderProfilesList() {
+        profilesListWrap.removeAllViews()
+        val activeId = store.activeProfile().id
+        store.getProfiles().forEach { p ->
+            val sel = p.id == activeId
+            val modCnt = ZeinBackend.listInstalled(this, p.id, "mod").size
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = pillBg("#131C2B", 12, if (sel) "#38BDF8" else "#1E293B"); setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
+            }
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+            col.addView(TextView(this).apply { text = p.name; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+            col.addView(TextView(this).apply { text = "${p.mcVersion} • ${p.loader} • ${p.preset} • $modCnt mods"; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
+            row.addView(col)
+            row.addView(Button(this).apply {
+                text = if (sel) "Active" else "Use"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
+                background = if (sel) accentPillBg(8) else pillBg("#1E293B", 8, "#475569")
+                layoutParams = LinearLayout.LayoutParams(dp(78), dp(32))
+                setOnClickListener { store.activeProfileId = p.id; refreshHomeUI(); closePanel() }
+            })
+            profilesListWrap.addView(row)
+        }
+    }
+
+    private fun renderVersionsList() {
+        versionsListWrap.removeAllViews()
+        val p = store.activeProfile()
+        allVersions.filter { it.type == "release" && (versionSearch.isEmpty() || it.id.contains(versionSearch, true)) }.take(20).forEach { v ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = pillBg("#131C2B", 10, "#1E293B"); setPadding(dp(12), dp(8), dp(12), dp(8))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(5) }
+            }
+            row.addView(TextView(this).apply { text = "Minecraft ${v.id}"; textSize = 12f; setTextColor(Color.WHITE); layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+            row.addView(Button(this).apply {
+                text = "Set"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#1E293B", 8, "#475569")
+                layoutParams = LinearLayout.LayoutParams(dp(64), dp(30))
+                setOnClickListener {
+                    val list = store.getProfiles(); list.find { it.id == p.id }?.mcVersion = v.id
+                    store.saveProfiles(list); refreshHomeUI(); closePanel()
+                }
+            })
+            versionsListWrap.addView(row)
+        }
+    }
+
+    private fun renderHudStudio() {
+        hudStudioWrap.removeAllViews()
+        val prof = store.activeProfile()
+        store.getHudModules().forEach { m ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = pillBg("#131C2B", 12, "#1E293B"); setPadding(dp(14), dp(10), dp(14), dp(10))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
+            }
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+            col.addView(TextView(this).apply { text = m.title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+            col.addView(TextView(this).apply { text = m.desc; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
+            val sw = Switch(this).apply {
+                isChecked = m.enabled
+                setOnCheckedChangeListener { _, on ->
+                    store.setHudModule(m.key, on)
+                    store.exportHudConfig(ZeinBackend.instanceDir(this@MainActivity, prof.id))
+                }
+            }
+            row.addView(col); row.addView(sw); hudStudioWrap.addView(row)
+        }
+    }
+
+    private fun renderAccounts() {
+        accountsListWrap.removeAllViews()
+        store.getAccounts().forEach { acc ->
+            val active = acc.id == store.activeAccountId
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = pillBg("#131C2B", 12, if (active) "#38BDF8" else "#1E293B"); setPadding(dp(12), dp(10), dp(12), dp(10))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
+            }
+            row.addView(ZeinAvatarView(this).apply {
+                setSkin(ZeinSkinHelper.loadAccountBitmap(this@MainActivity, acc.id, acc.skinColor))
+                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(10) }
+            })
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
+            col.addView(TextView(this).apply { text = acc.name; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+            col.addView(TextView(this).apply { text = if (File(filesDir, "skins/${acc.id}.png").exists()) "Custom Skin PNG" else "Built-in: ${acc.skinColor}"; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
+            row.addView(col)
+            row.addView(Button(this).apply {
+                text = if (active) "Active" else "Use"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
+                background = if (active) accentPillBg(8) else pillBg("#1E293B", 8, "#475569")
+                layoutParams = LinearLayout.LayoutParams(dp(76), dp(32))
+                setOnClickListener { store.activeAccountId = acc.id; refreshHomeUI(); renderAccounts() }
+            })
+            accountsListWrap.addView(row)
+        }
+    }
+
+    private fun syncMojangSkin(acc: ZeinAccount) {
+        Toast.makeText(this, "Syncing skin for ${acc.name}...", Toast.LENGTH_SHORT).show()
+        thread {
+            try {
+                val uuid = JSONObject(ZeinBackend.httpGet("https://api.mojang.com/users/profiles/minecraft/${acc.name}")).getString("id")
+                val props = JSONObject(ZeinBackend.httpGet("https://sessionserver.mojang.com/session/minecraft/profile/$uuid")).getJSONArray("properties")
+                for (i in 0 until props.length()) {
+                    val o = props.getJSONObject(i)
+                    if (o.getString("name") == "textures") {
+                        val skinUrl = JSONObject(String(Base64.decode(o.getString("value"), Base64.DEFAULT)))
+                            .getJSONObject("textures").getJSONObject("SKIN").getString("url")
+                        ZeinBackend.downloadBinary(skinUrl, File(filesDir, "skins/${acc.id}.png"))
+                    }
+                }
+                runOnUiThread { refreshHomeUI(); renderAccounts(); Toast.makeText(this, "Synced Mojang skin!", Toast.LENGTH_SHORT).show() }
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this, "No Mojang skin for ${acc.name}", Toast.LENGTH_SHORT).show() }
+            }
+        }
     }
 
     private fun buildLaunchModal(): FrameLayout {
@@ -432,7 +650,7 @@ class MainActivity : Activity() {
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-        left.addView(TextView(this).apply { text = "Launching Game"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
+        left.addView(TextView(this).apply { text = "Launching Zein Client"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
         modalSub = TextView(this).apply { textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) }
         left.addView(modalSub); head.addView(left)
         modalPct = TextView(this).apply { text = "0%"; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#38BDF8")) }
@@ -444,14 +662,12 @@ class MainActivity : Activity() {
         card.addView(modalBar)
         modalStatus = TextView(this).apply { textSize = 11f; setTextColor(Color.parseColor("#CBD5E1")) }
         card.addView(modalStatus)
-
         modalLogScroll = ScrollView(this).apply {
             background = pillBg("#05080E", 8, "#1E293B"); setPadding(dp(8), dp(8), dp(8), dp(8)); visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(88)).apply { topMargin = dp(8) }
         }
         modalLog = TextView(this).apply { textSize = 10f; typeface = Typeface.MONOSPACE; setTextColor(Color.WHITE) }
         modalLogScroll.addView(modalLog); card.addView(modalLogScroll)
-
         val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; setPadding(0, dp(10), 0, 0) }
         btns.addView(Button(this).apply {
             text = "Live Log"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE); background = pillBg("#132033", 8, "#334155")
@@ -467,203 +683,105 @@ class MainActivity : Activity() {
         return backdrop
     }
 
-    private fun openPanel(key: String, title: String) {
-        overlayTitle.text = title
-        panelBodies.forEach { (k, v) -> v.visibility = if (k == key) View.VISIBLE else View.GONE }
-        overlayHost.visibility = View.VISIBLE
-        highlightDock(key)
-        when (key) {
-            "mods" -> renderMods()
-            "versions" -> renderVersions()
-            "accounts" -> renderAccounts()
-            "hub" -> renderHubServers()
+    private fun startLaunchModal() {
+        val prof = store.activeProfile()
+        modalLog.text = ""; modalSub.text = "${prof.name} • ${prof.mcVersion} (${prof.loader}) • ${store.ramMb}MB"
+        modalBar.progress = 5; modalPct.text = "5%"; modalStatus.text = "Exporting HUD config..."
+        launchModal.visibility = View.VISIBLE
+        thread {
+            try {
+                store.exportHudConfig(ZeinBackend.instanceDir(this, prof.id))
+                ZeinBackend.prepareProfileFiles(
+                    this, prof, allVersions,
+                    { pct, st -> runOnUiThread { modalBar.progress = pct; modalPct.text = "$pct%"; modalStatus.text = st } },
+                    { log -> runOnUiThread { modalLog.append("$log\n"); consoleText.append("$log\n") } }
+                )
+            } catch (e: Exception) {
+                runOnUiThread { modalStatus.text = "Error: ${e.message}"; modalLog.append("[ERR] ${e.message}\n") }
+            }
         }
     }
 
-    private fun closePanel() { overlayHost.visibility = View.GONE; highlightDock("home") }
+    private fun openPanel(key: String, title: String) {
+        overlayTitle.text = title
+        panelBodies.forEach { (k, v) -> v.visibility = if (k == key) View.VISIBLE else View.GONE }
+        overlayHost.visibility = View.VISIBLE; highlightDock(key)
+        when (key) {
+            "mods" -> refreshModsTab()
+            "profiles" -> { renderProfilesList(); renderVersionsList() }
+            "accounts" -> renderAccounts()
+            "hud" -> renderHudStudio()
+        }
+    }
+
+    private fun closePanel() { overlayHost.visibility = View.GONE; highlightDock("home"); refreshHomeUI() }
 
     private fun highlightDock(activeKey: String) {
         dockNavBtns.forEach { (k, view) ->
             if (k == activeKey) {
-                view.background = pillBg("#28FFFFFF", 18, "#55FFFFFF")
-                dockNavLabels[k]?.setTextColor(Color.WHITE)
+                view.background = pillBg("#28FFFFFF", 18, "#55FFFFFF"); dockNavLabels[k]?.setTextColor(Color.WHITE)
             } else {
-                view.setBackgroundColor(Color.TRANSPARENT)
-                dockNavLabels[k]?.setTextColor(Color.parseColor("#94A3B8"))
+                view.setBackgroundColor(Color.TRANSPARENT); dockNavLabels[k]?.setTextColor(Color.parseColor("#94A3B8"))
             }
         }
     }
 
     private fun refreshHomeUI() {
-        val acc = store.activeAccount()
-        topAvatar.skinColorName = acc.skinColor
-        homeSkinView.skinColorName = acc.skinColor
-        topPlayerName.text = "${acc.name}  ▾"
-        instanceTitle.text = "${store.selectedVersion} ${store.instanceName}"
-        instanceMeta.text = "${store.selectedVersion}  |  ${store.loaderType}  |  Java 21"
+        val acc = store.activeAccount(); val prof = store.activeProfile()
+        val bmp = ZeinSkinHelper.loadAccountBitmap(this, acc.id, acc.skinColor)
+        topAvatar.setSkin(bmp); homeSkinView.setSkin(bmp)
+        topPlayerName.text = "${acc.name}  ▾"; instanceTitle.text = prof.name
+        val modCount = ZeinBackend.listInstalled(this, prof.id, "mod").size
+        instanceMeta.text = "${prof.mcVersion}  |  ${prof.loader}  |  ${prof.javaVer}  |  $modCount mods"
         val gb = String.format("%.1f", store.ramMb / 1024f)
-        instanceRam.text = "● $gb GB RAM allocated   •   Renderer ${store.rendererName}"
+        instanceRam.text = "● $gb GB RAM • Renderer ${store.rendererName} • ${prof.preset}"
         playBtn.background = accentPillBg(26)
     }
 
-    private fun renderMods() {
-        modsListWrap.removeAllViews()
-        store.getMods().forEach { m ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = pillBg("#131C2B", 12, "#1E293B"); setPadding(dp(14), dp(10), dp(14), dp(10))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
-            }
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-            col.addView(TextView(this).apply { text = m.title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
-            col.addView(TextView(this).apply { text = m.desc; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
-            val sw = Switch(this).apply {
-                isChecked = m.enabled
-                setOnCheckedChangeListener { _, on -> store.setMod(m.key, on); appendLog("[MOD] ${m.title} = ${if (on) "ON" else "OFF"}") }
-            }
-            row.addView(col); row.addView(sw); modsListWrap.addView(row)
-        }
-    }
-
-    private fun renderVersions() {
-        versionsListWrap.removeAllViews()
-        allVersions.filter {
-            it.type == versionFilter && (versionSearch.isEmpty() || it.id.contains(versionSearch, true))
-        }.take(30).forEach { v ->
-            val sel = v.id == store.selectedVersion
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = pillBg("#131C2B", 12, if (sel) "#38BDF8" else "#1E293B"); setPadding(dp(14), dp(10), dp(14), dp(10))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
-            }
-            row.addView(TextView(this).apply {
-                text = "Minecraft ${v.id} (${v.type})"; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            row.addView(Button(this).apply {
-                text = if (sel) "Selected" else "Select"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
-                background = if (sel) accentPillBg(8) else pillBg("#1E293B", 8, "#475569")
-                layoutParams = LinearLayout.LayoutParams(dp(86), dp(32))
-                setOnClickListener { store.selectedVersion = v.id; refreshHomeUI(); closePanel() }
-            })
-            versionsListWrap.addView(row)
-        }
-    }
-
-    private fun renderAccounts() {
-        accountsListWrap.removeAllViews()
-        store.getAccounts().forEach { acc ->
-            val active = acc.id == store.activeAccountId
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = pillBg("#131C2B", 12, if (active) "#38BDF8" else "#1E293B"); setPadding(dp(12), dp(10), dp(12), dp(10))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
-            }
-            row.addView(ZeinAvatarView(this).apply { skinColorName = acc.skinColor; layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(10) } })
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-            col.addView(TextView(this).apply { text = acc.name; textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
-            col.addView(TextView(this).apply { text = "Skin: ${acc.skinColor}"; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
-            row.addView(col)
-            row.addView(Button(this).apply {
-                text = if (active) "Active" else "Use"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
-                background = if (active) accentPillBg(8) else pillBg("#1E293B", 8, "#475569")
-                layoutParams = LinearLayout.LayoutParams(dp(76), dp(32))
-                setOnClickListener { store.activeAccountId = acc.id; refreshHomeUI(); renderAccounts() }
-            })
-            accountsListWrap.addView(row)
-        }
-    }
-
-    private fun renderHubServers() {
-        hubServersWrap.removeAllViews()
-        store.getServers().forEach { s ->
-            val active = s.ip == store.activeServerIp
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = pillBg("#131C2B", 12, if (active) "#38BDF8" else "#1E293B"); setPadding(dp(12), dp(10), dp(12), dp(10))
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
-            }
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) }
-            col.addView(TextView(this).apply { text = s.name; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE) })
-            col.addView(TextView(this).apply { text = s.ip; textSize = 11f; setTextColor(Color.parseColor("#94A3B8")) })
-            row.addView(col)
-            row.addView(Button(this).apply {
-                text = if (active) "Active" else "Select"; textSize = 11f; isAllCaps = false; setTextColor(Color.WHITE)
-                background = if (active) accentPillBg(8) else pillBg("#1E293B", 8, "#475569")
-                layoutParams = LinearLayout.LayoutParams(dp(76), dp(32))
-                setOnClickListener { store.activeServerIp = s.ip; renderHubServers() }
-            })
-            hubServersWrap.addView(row)
-        }
-    }
-
-    private fun showEditInstanceDialog() {
+    private fun showEditProfileDialog() {
+        val prof = store.activeProfile()
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), 0) }
-        val nameIn = EditText(this).apply { setText(store.instanceName); hint = "Instance Name" }
-        val srvIn = EditText(this).apply { setText(store.activeServerIp); hint = "Server IP" }
-        box.addView(nameIn); box.addView(srvIn)
-        AlertDialog.Builder(this).setTitle("Edit Instance").setView(box)
+        val nIn = EditText(this).apply { setText(prof.name); hint = "Profile Name" }
+        val lSpin = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Fabric", "Vanilla")) }
+        val pSpin = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Balanced", "Low-End", "Competitive")) }
+        box.addView(nIn); box.addView(lSpin); box.addView(pSpin)
+        AlertDialog.Builder(this).setTitle("Edit Profile").setView(box)
             .setPositiveButton("Save") { _, _ ->
-                store.instanceName = nameIn.text.toString().ifBlank { "ZeinClient" }
-                store.activeServerIp = srvIn.text.toString().ifBlank { "play.zeinmc.net" }
-                refreshHomeUI()
+                val list = store.getProfiles()
+                list.find { it.id == prof.id }?.apply {
+                    name = nIn.text.toString().ifBlank { prof.name }
+                    loader = lSpin.selectedItem.toString(); preset = pSpin.selectedItem.toString()
+                }
+                store.saveProfiles(list); refreshHomeUI()
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showAddProfileDialog() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), 0) }
+        val nIn = EditText(this).apply { hint = "Profile Name (e.g. Zein SMP)" }
+        val vIn = EditText(this).apply { setText("1.21.4"); hint = "MC Version" }
+        box.addView(nIn); box.addView(vIn)
+        AlertDialog.Builder(this).setTitle("New Profile").setView(box)
+            .setPositiveButton("Create") { _, _ ->
+                val list = store.getProfiles()
+                val p = ZeinProfile("prof_${System.currentTimeMillis()}", nIn.text.toString().ifBlank { "Custom Profile" }, vIn.text.toString().ifBlank { "1.21.4" }, "Fabric", "Balanced", "Java 21")
+                list.add(p); store.saveProfiles(list); store.activeProfileId = p.id
+                refreshHomeUI(); renderProfilesList()
             }.setNegativeButton("Cancel", null).show()
     }
 
     private fun showAddAccountDialog() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), 0) }
-        val nameIn = EditText(this).apply { hint = "Username (e.g. ZeinPro)" }
-        val spin = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Frost", "Cyan", "Emerald", "Crimson", "Gold"))
-        }
+        val nameIn = EditText(this).apply { hint = "Minecraft Username (e.g. Notch)" }
+        val spin = Spinner(this).apply { adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Classic", "Cyan", "Emerald", "Crimson", "Gold")) }
         box.addView(nameIn); box.addView(spin)
         AlertDialog.Builder(this).setTitle("New Profile").setView(box)
             .setPositiveButton("Create") { _, _ ->
                 val list = store.getAccounts()
                 val newAcc = ZeinAccount("acc_${System.currentTimeMillis()}", nameIn.text.toString().ifBlank { "ZeinUser" }, spin.selectedItem.toString())
                 list.add(newAcc); store.saveAccounts(list); store.activeAccountId = newAcc.id
-                refreshHomeUI(); renderAccounts()
+                refreshHomeUI(); renderAccounts(); syncMojangSkin(newAcc)
             }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun showAddServerDialog() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(10), dp(18), 0) }
-        val nIn = EditText(this).apply { hint = "Server Name" }
-        val ipIn = EditText(this).apply { hint = "Server IP" }
-        box.addView(nIn); box.addView(ipIn)
-        AlertDialog.Builder(this).setTitle("Add Server").setView(box)
-            .setPositiveButton("Add") { _, _ ->
-                val list = store.getServers()
-                val ip = ipIn.text.toString().ifBlank { "play.zeinmc.net" }
-                list.add(ZeinServer(nIn.text.toString().ifBlank { "Custom Server" }, ip))
-                store.saveServers(list); store.activeServerIp = ip; renderHubServers()
-            }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun startLaunchModal() {
-        val ver = store.selectedVersion
-        modalLog.text = ""; modalSub.text = "MC $ver (${store.loaderType}) • ${store.ramMb}MB"
-        modalBar.progress = 15; modalPct.text = "15%"; modalStatus.text = "Checking Mojang metadata for $ver..."
-        launchModal.visibility = View.VISIBLE
-        thread {
-            try {
-                val entry = allVersions.find { it.id == ver }
-                val dir = File(filesDir, "zein_mc/versions/$ver").apply { mkdirs() }
-                if (entry != null) {
-                    val body = URL(entry.url).readText()
-                    File(dir, "$ver.json").writeText(body)
-                    val mc = JSONObject(body).optString("mainClass", "net.minecraft.client.main.Main")
-                    runOnUiThread {
-                        modalBar.progress = 100; modalPct.text = "100%"; modalStatus.text = "Verified Java metadata ($mc)"
-                        modalLog.append("[ZEIN] Saved $ver.json\n[ZEIN] Active Mods: ${store.getMods().count { it.enabled }}\n")
-                    }
-                } else {
-                    runOnUiThread { modalBar.progress = 100; modalPct.text = "100%"; modalStatus.text = "Profile ready ($ver)" }
-                }
-            } catch (e: Exception) {
-                runOnUiThread { modalStatus.text = "Error: ${e.message}"; modalLog.append("[ERR] ${e.message}\n") }
-            }
-        }
     }
 
     private fun appendLog(msg: String) {
@@ -673,20 +791,14 @@ class MainActivity : Activity() {
     private fun fetchMojangVersions() {
         thread {
             try {
-                val json = URL("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").readText()
-                val arr = JSONObject(json).getJSONArray("versions")
+                val arr = JSONObject(ZeinBackend.httpGet("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")).getJSONArray("versions")
                 allVersions.clear()
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     allVersions.add(McVersionItem(o.getString("id"), o.getString("type"), o.getString("url")))
                 }
-                val firstRel = allVersions.firstOrNull { it.type == "release" }
-                if (firstRel != null && store.selectedVersion == "26.4.1") store.selectedVersion = firstRel.id
-                runOnUiThread { refreshHomeUI() }
                 appendLog("[ZEIN] Loaded ${allVersions.size} Mojang versions.")
-            } catch (e: Exception) {
-                appendLog("[ERR] Manifest: ${e.message}")
-            }
+            } catch (e: Exception) { appendLog("[ERR] Manifest: ${e.message}") }
         }
     }
 }
