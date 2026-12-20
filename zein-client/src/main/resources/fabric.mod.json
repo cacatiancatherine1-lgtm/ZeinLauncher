@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "zein-client",
+  "version": "${version}",
+  "name": "Zein Client",
+  "description": "Original custom PvP and QoL client for Zein Launcher.",
+  "authors": ["Zein Team"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.zein.client.ZeinClientMod"]
+  },
+  "mixins": ["zein-client.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

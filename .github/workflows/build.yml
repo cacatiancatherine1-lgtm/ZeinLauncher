@@ -1,4 +1,4 @@
-name: Build Zein Launcher (Windows + Android)
+name: Build Zein Launcher (Windows + Android + Fabric Client)
 
 on:
   push:
@@ -44,3 +44,26 @@ jobs:
         with:
           name: ZeinLauncher-Android-APK
           path: android-app/app/build/outputs/apk/debug/*.apk
+
+  build-client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.12'
+      - name: Build ZeinClient Fabric Mod
+        working-directory: zein-client
+        run: gradle build --no-daemon
+      - name: Upload ZeinClient JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZeinClient-Fabric-JAR
+          path: |
+            zein-client/build/libs/*.jar
+            !zein-client/build/libs/*-sources.jar
