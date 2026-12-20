@@ -108,7 +108,7 @@ object ZeinProfilesUi {
 
         cfgHead.addView(Button(ctx).apply {
             text = "Files"; textSize = 10f; isAllCaps = false; setTextColor(Color.WHITE); background = pill(ctx, "#131C2B", 8, "#334155")
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 64), dp(ctx, 30)).apply { rightMargin = dp(6) }
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 64), dp(ctx, 30)).apply { rightMargin = dp(ctx, 6) }
             setOnClickListener {
                 AlertDialog.Builder(ctx).setTitle("Profile Files")
                     .setMessage(ZeinBackend.inspectFilesText(ctx, editingProfileId))
@@ -117,7 +117,7 @@ object ZeinProfilesUi {
         })
         cfgHead.addView(Button(ctx).apply {
             text = "Save Changes"; textSize = 10f; isAllCaps = false; setTextColor(Color.WHITE); background = pill(ctx, "#131C2B", 8, "#06B6D4")
-            layoutParams = LinearLayout.LayoutParams(dp(ctx, 98), dp(ctx, 30)).apply { rightMargin = dp(6) }
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 98), dp(ctx, 30)).apply { rightMargin = dp(ctx, 6) }
             setOnClickListener {
                 saveDraft(ctx, store, onRefreshHome, onLaunch, onClose)
                 Toast.makeText(ctx, "Saved profile!", Toast.LENGTH_SHORT).show()
