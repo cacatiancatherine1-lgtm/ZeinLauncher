@@ -4,30 +4,27 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+
+data class ZeinProfile(
+    val id: String,
+    var name: String,
+    var mcVersion: String,
+    var loader: String,
+    var preset: String,
+    var javaVer: String
+)
 
 data class ZeinAccount(val id: String, val name: String, val skinColor: String)
-data class ZeinMod(val key: String, val title: String, val desc: String, var enabled: Boolean)
-data class ZeinServer(val name: String, val ip: String)
+data class ZeinModModule(val key: String, val title: String, val desc: String, var enabled: Boolean)
 data class McVersionItem(val id: String, val type: String, val url: String)
 
 class ZeinStore(ctx: Context) {
-    private val prefs: SharedPreferences = ctx.getSharedPreferences("zein_v3", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences = ctx.getSharedPreferences("zein_v4", Context.MODE_PRIVATE)
 
-    var selectedVersion: String
-        get() = prefs.getString("sel_ver", "26.4.1") ?: "26.4.1"
-        set(v) = prefs.edit().putString("sel_ver", v).apply()
-
-    var instanceName: String
-        get() = prefs.getString("inst_name", "ZeinClient") ?: "ZeinClient"
-        set(v) = prefs.edit().putString("inst_name", v).apply()
-
-    var loaderType: String
-        get() = prefs.getString("loader_type", "Fabric") ?: "Fabric"
-        set(v) = prefs.edit().putString("loader_type", v).apply()
-
-    var rendererName: String
-        get() = prefs.getString("renderer", "ZeinGL") ?: "ZeinGL"
-        set(v) = prefs.edit().putString("renderer", v).apply()
+    var activeProfileId: String
+        get() = prefs.getString("active_prof", "zein_12111") ?: "zein_12111"
+        set(v) = prefs.edit().putString("active_prof", v).apply()
 
     var activeAccountId: String
         get() = prefs.getString("active_acc", "acc_1") ?: "acc_1"
@@ -36,6 +33,10 @@ class ZeinStore(ctx: Context) {
     var activeServerIp: String
         get() = prefs.getString("active_srv", "play.zeinmc.net") ?: "play.zeinmc.net"
         set(v) = prefs.edit().putString("active_srv", v).apply()
+
+    var rendererName: String
+        get() = prefs.getString("renderer", "MobileGlues") ?: "MobileGlues"
+        set(v) = prefs.edit().putString("renderer", v).apply()
 
     var ramMb: Int
         get() = prefs.getInt("ram_mb", 2048)
@@ -52,10 +53,46 @@ class ZeinStore(ctx: Context) {
         else -> "#06B6D4" to "#10B981"
     }
 
+    fun getProfiles(): MutableList<ZeinProfile> {
+        val raw = prefs.getString("profiles", null)
+        if (raw == null) {
+            val def = mutableListOf(
+                ZeinProfile("zein_12111", "Zein Optimized", "1.21.11", "Fabric", "Balanced", "Java 21"),
+                ZeinProfile("zein_263", "Zein Latest", "26.3", "Fabric", "Low-End", "Java 25"),
+                ZeinProfile("zein_1211", "Zein PvP", "1.21.1", "Fabric", "Competitive", "Java 21")
+            )
+            saveProfiles(def)
+            return def
+        }
+        val arr = JSONArray(raw)
+        val list = mutableListOf<ZeinProfile>()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            list.add(ZeinProfile(o.getString("id"), o.getString("name"), o.getString("mc"), o.getString("loader"), o.getString("preset"), o.getString("java")))
+        }
+        return list
+    }
+
+    fun saveProfiles(list: List<ZeinProfile>) {
+        val arr = JSONArray()
+        list.forEach {
+            arr.put(JSONObject().apply {
+                put("id", it.id); put("name", it.name); put("mc", it.mcVersion)
+                put("loader", it.loader); put("preset", it.preset); put("java", it.javaVer)
+            })
+        }
+        prefs.edit().putString("profiles", arr.toString()).apply()
+    }
+
+    fun activeProfile(): ZeinProfile {
+        val list = getProfiles()
+        return list.find { it.id == activeProfileId } ?: list.first()
+    }
+
     fun getAccounts(): MutableList<ZeinAccount> {
         val raw = prefs.getString("accounts", null)
         if (raw == null) {
-            val def = mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "Frost"))
+            val def = mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "Classic"))
             saveAccounts(def)
             return def
         }
@@ -65,14 +102,12 @@ class ZeinStore(ctx: Context) {
             val o = arr.getJSONObject(i)
             list.add(ZeinAccount(o.getString("id"), o.getString("name"), o.getString("skin")))
         }
-        return if (list.isEmpty()) mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "Frost")) else list
+        return if (list.isEmpty()) mutableListOf(ZeinAccount("acc_1", "ZeinPlayer", "Classic")) else list
     }
 
     fun saveAccounts(list: List<ZeinAccount>) {
         val arr = JSONArray()
-        list.forEach {
-            arr.put(JSONObject().apply { put("id", it.id); put("name", it.name); put("skin", it.skinColor) })
-        }
+        list.forEach { arr.put(JSONObject().apply { put("id", it.id); put("name", it.name); put("skin", it.skinColor) }) }
         prefs.edit().putString("accounts", arr.toString()).apply()
     }
 
@@ -81,43 +116,28 @@ class ZeinStore(ctx: Context) {
         return list.find { it.id == activeAccountId } ?: list.first()
     }
 
-    fun getMods(): MutableList<ZeinMod> {
+    fun getHudModules(): MutableList<ZeinModModule> {
         val defs = listOf(
-            ZeinMod("hud", "Zein HUD", "FPS, Ping, at Coordinates overlay", true),
-            ZeinMod("keystrokes", "Keystrokes", "WASD, Space, at CPS display", true),
-            ZeinMod("sprint", "ToggleSprint", "Auto-sprint habang gumagalaw", true),
-            ZeinMod("fullbright", "Fullbright", "Maliwanag sa madilim na caves", false),
-            ZeinMod("zoom", "Zein Zoom", "Smooth optical zoom shortcut", false),
-            ZeinMod("fps", "FPS Stabilizer", "Clean chunk & particle optimization", true)
+            ZeinModModule("fps", "FPS Counter", "Real-time framerate display", true),
+            ZeinModModule("cps", "CPS Counter", "Left & Right click speed", true),
+            ZeinModModule("ping", "Server & Ping", "Live latency & server IP", true),
+            ZeinModModule("xyz", "Coordinates", "X / Y / Z position HUD", true),
+            ZeinModModule("armor", "Armor Status", "Durability & equipped gear", false),
+            ZeinModModule("keystrokes", "Keystrokes", "WASD + Space live keys", true),
+            ZeinModModule("sprint", "ToggleSprint", "Auto-sprint indicator", true),
+            ZeinModModule("fullbright", "Fullbright", "Maximum brightness in caves", false)
         )
-        defs.forEach { it.enabled = prefs.getBoolean("mod_${it.key}", it.enabled) }
+        defs.forEach { it.enabled = prefs.getBoolean("hud_${it.key}", it.enabled) }
         return defs.toMutableList()
     }
 
-    fun setMod(key: String, on: Boolean) = prefs.edit().putBoolean("mod_$key", on).apply()
+    fun setHudModule(key: String, on: Boolean) = prefs.edit().putBoolean("hud_$key", on).apply()
 
-    fun getServers(): MutableList<ZeinServer> {
-        val raw = prefs.getString("servers", null)
-        if (raw == null) {
-            val def = mutableListOf(
-                ZeinServer("Zein SMP Official", "play.zeinmc.net"),
-                ZeinServer("Zein Practice PvP", "pvp.zeinmc.net")
-            )
-            saveServers(def)
-            return def
-        }
-        val arr = JSONArray(raw)
-        val out = mutableListOf<ZeinServer>()
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            out.add(ZeinServer(o.getString("name"), o.getString("ip")))
-        }
-        return out
-    }
-
-    fun saveServers(list: List<ZeinServer>) {
-        val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().apply { put("name", it.name); put("ip", it.ip) }) }
-        prefs.edit().putString("servers", arr.toString()).apply()
+    fun exportHudConfig(instanceDir: File) {
+        instanceDir.mkdirs()
+        val obj = JSONObject()
+        getHudModules().forEach { obj.put(it.key, it.enabled) }
+        obj.put("server_ip", activeServerIp)
+        File(instanceDir, "zein-hud-config.json").writeText(obj.toString(2))
     }
 }
